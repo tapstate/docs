@@ -34,13 +34,19 @@ menu's **Settings** > **Alert configuration** opens the same configuration area.
 
 The built-in alert types cover:
 
-| Alert | What to investigate |
-|---|---|
-| Pipeline execution failed | The pipeline error and recent logs. |
-| Pipeline observation stale | Whether the runtime is still publishing observations. |
-| Source connection failed | Database availability, credentials, and network access. |
-| Required storage unavailable | Access to the original storage and its health. |
-| Configuration or cache structure drift | Storage schema integrity and required offline maintenance. |
+| Alert (`typeId`) | Kind & severity | What to investigate & defaults |
+|---|---|---|
+| Pipeline execution failed (`pipeline.failed`) | Stateful · `MAJOR` | The pipeline error and recent logs. |
+| Pipeline observation stale (`pipeline.observation-stale`) | Stateful · `WARNING` | Whether the runtime is still publishing observations (`max-age: 120s`, `startup-grace: 120s`). |
+| Source connection failed (`source.connection-failed`) | Stateful · `MAJOR` | Database availability, credentials, and network access. |
+| Required storage unavailable (`cluster.storage-unavailable`) | Stateful · `CRITICAL` | Access to the original storage layers and their health. |
+| Durable cache RTT high (`cluster.cache-rtt-high`) | Stateful · `WARNING` | Background `Durable cache` ping latency every 5 minutes with zero write load (`warning-ms: 5`, `major-ms: 20`, `trigger-for: 900s`, `resolve-for: 900s`). |
+| Engine member unavailable (`cluster.engine-unavailable`) | Stateful · `MAJOR` | Cluster engine member health and connectivity. |
+| Storage structure drift (`cluster.config-structure-drift` / `cluster.cache-structure-drift`) | Stateful · `MAJOR` | Storage schema or index integrity and required offline maintenance. |
+| Validation failed (`validation.failed`) | Stateful · `MAJOR` | Validation run execution or admission failures. |
+| Validation succeeded (`validation.succeeded`) | Event · `INDETERMINATE` | Opt-in event alert type (not seeded by default; create a rule explicitly to notify on successful validation runs). |
+
+Fresh installations seed the nine stateful built-in rules automatically. Upgraded self-hosted installations can inspect and seed missing built-in validation and engine rules offline (after draining active `FULL` validation runs) with `tapstate-server migrate --validation-alerts-status` and `--prepare-validation-alerts="$operation_id"` (preserving custom rule edits and subscriptions; see [Upgrade to v0.10](/docs/guides/upgrade-to-v0-10)).
 
 Recovery is automatic when fresh evidence satisfies the rule. Missing observations
 leave recovery unknown. A rule being disabled or a resource being removed can

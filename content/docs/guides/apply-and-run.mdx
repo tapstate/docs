@@ -147,6 +147,15 @@ refresh the report before answering. Automatic recovery from retained state
 does not ask these questions or clear targets. A start request whose response
 was lost should be checked through `status` before another attempt.
 
+### Before-image readiness before clearing targets
+
+When `CONFIG` version `6` start admission checks are enabled (`migrate --enable-start-admission`), starting a pipeline whose steps require `UPDATE` or `DELETE` before-images (such as Nest `array`/`rollup` embeds with `trackKeyChanges` enabled, proven-unique business-key `match_fields` on `upsert` targets, or a `filter` writing to a keyed `upsert` target) evaluates upstream before-image coverage:
+
+- **`TS0290013` (`BLOCK`):** Refuses startup when required before-image coverage is known to be missing. Configure full row images on the source (for example, `REPLICA IDENTITY FULL` on PostgreSQL) or adjust the pipeline before retrying.
+- **`TS0290014` (`WARN`):** Warns when reader capabilities or retained change logs cannot confirm before-image coverage before the pipeline runs.
+
+Self-hosted installations initialize at `CONFIG` version `5` by default (upgraded older stores remain at their prior `CONFIG` version until migrated); enable startup admission checks offline with `migrate --enable-start-admission` while all server processes are stopped (see [Upgrade to v0.10](/docs/guides/upgrade-to-v0-10)).
+
 ## Lifecycle transitions
 
 | Command | Legal starting state | Target state | Progress behavior |
@@ -167,6 +176,9 @@ ordinary `start` and `resume` commands cannot bypass that requirement, even when
 the pipeline's visible state is `STOPPED`.
 
 A lifecycle request can be accepted before the runtime finishes the transition.
+Stopping an active pipeline waits for execution and capture teardown before
+settling to `STOPPED` (enabled by default on `CONFIG` version `5` and newer;
+upgraded older stores opt in with `tapstate-server migrate --enable-stop-completion`).
 Before starting again, wait for the status API's `observedState` to reach
 `STOPPED`.
 
@@ -194,9 +206,11 @@ progress.
 ## Completed snapshot loads
 
 A snapshot-only run reaches `COMPLETED` after the graph drains and its target
-writes are confirmed. Final progress remains visible and runtime resources are
-released. Snapshot-and-CDC and CDC-only runs remain continuous and do not
-complete just because their initial snapshot finished.
+writes are confirmed. Final progress remains visible, runtime resources are
+released, and a `COMPLETED` pipeline can be deleted directly (`tapstate delete`
+or **Delete** in the web application) without running Stop first.
+Snapshot-and-CDC and CDC-only runs remain continuous and do not complete just
+because their initial snapshot finished.
 
 For the Cloud Web restart behavior, see
 [Completed snapshot restarts](/docs/guides/build-a-pipeline#completed-snapshot-restarts).
@@ -222,5 +236,5 @@ See [State and storage](/docs/concepts/storage) and [Configure a cluster](/docs/
 
 - [Observe self-hosted pipelines](/docs/self-hosted/observe-pipelines)
 - [Troubleshoot self-hosted deployments](/docs/self-hosted/troubleshooting)
-- [v0.9 release limits](/docs/releases/v0.9#known-limits-and-issues)
+- [v0.10 release limits](/docs/releases/v0.10#known-limits-and-issues)
 - [Cloud Preview limits](/docs/limits)

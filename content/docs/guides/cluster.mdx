@@ -93,6 +93,26 @@ Multicast and automatic discovery remain disabled. Behind address translation,
 `tapstate.hz.advertised-member-address` tells peers where to reach the member
 protocol; it does not replace `tapstate.control.advertise-url`.
 
+### Deploy on Kubernetes
+
+Cluster discovery supports Kubernetes in addition to static `tcp-ip` member seeds on bare metal or VMs. Use a headless `Service` (`publishNotReadyAddresses: true`) and a `StatefulSet` with `podManagementPolicy: Parallel` and `updateStrategy.type: OnDelete` so all seed Pods can initialize concurrently and upgrades stay under operator control:
+
+```yaml
+tapstate:
+  hz:
+    bind-address: ${POD_IP}
+    discovery:
+      mode: kubernetes
+      kubernetes:
+        service-dns: tapstate-peers.${POD_NAMESPACE}.svc.cluster.local
+  cluster:
+    node-id: ${POD_NAME}
+  control:
+    advertise-url: http://${POD_NAME}.tapstate-peers.${POD_NAMESPACE}.svc.cluster.local:8080
+```
+
+Inject `POD_IP`, `POD_NAME`, and `POD_NAMESPACE` into each container via the Kubernetes Downward API. The `advertise-url` above is an in-cluster Pod DNS address—if CLI or web clients connect from outside the cluster, set `tapstate.control.advertise-url` to an externally routable control endpoint (never the member port). Keep the member port (`5701`) private to the cluster network, place replicas on separate hosts or VMs for host-failure tolerance, and if intermediate networks close idle MongoDB sockets, pass `-Dtapstate.store.mongo.max-idle-time-ms=45000` before `-jar` (or specify `maxIdleTimeMS` in the URI).
+
 ## Start and verify
 
 1. Start the configured members. Review each startup log for an invalid profile,
@@ -124,6 +144,22 @@ with a 30-second lifetime. These are separate timers, not a failover SLA.
 A pipeline that had already failed on its own is not automatically rebuilt just
 because a member restarts. Inspect its original failure before restarting it.
 
+### Recovery states and cluster history reset
+
+Inspect `GET /api/cluster/members` or `tapstate cluster status -o json` to read per-pipeline recovery status (`pipelines[].recovery`) and member states (`ACTIVE`, `JOINING`, `LOST`, `INCOMPATIBLE`):
+
+| Recovery queue `status` | Meaning |
+| --- | --- |
+| `WAITING_QUORUM` | Strict quorum is unavailable in the current observation. |
+| `WAITING_PERMIT` | Queued behind quorum, capacity, prior lease expiry, or the shared rebuild slot. |
+| `REBUILDING` | Replacement startup in progress (`PERMITTED`, `STARTING`, or `OUTCOME_UNKNOWN`). |
+| `RETRY_BACKOFF` | Eligible for retry at `retryEligibleAt` (for example after `CAPACITY_REFUSED`). |
+| `REBUILD_FAILED` | Member-loss attempt budget (3 attempts) exhausted or startup failed with a coded error. |
+| `RECOVERED` | Successor passed startup and source-position checks. |
+| `CANCELLED` | Superseded by a newer operator intent. |
+
+Whole-cluster restarts record `recovery.cause=FULL_CLUSTER_RESTART` and resume pipelines that were `RUNNING` before shutdown once quorum and capacity allow; pipelines that were paused, stopped, completed, or failed stay inactive. When the `Durable cache` loses required execution profile, node registry, capacity, or recovery queue history, follow the [Cluster history reset procedure](/docs/manage/storage-recovery#reset-cluster-recovery-history).
+
 ### Losing a majority
 
 The committed member set grows when members join; it does not shrink when a
@@ -140,7 +176,7 @@ on both sides.
 ### Delivery and capacity
 
 Member recovery does not provide exactly-once delivery or remove the source
-positioning limits in the [release notes](/docs/releases/v0.9#known-limits-and-issues).
+positioning limits in the [release notes](/docs/releases/v0.10#known-limits-and-issues).
 Verify target data after a recovery.
 
 Adding members does not divide the minimum heap requirement. Size each member
@@ -149,6 +185,7 @@ for the state it owns and any copies it holds for another member.
 ## Related pages
 
 - [State and storage](/docs/concepts/storage)
+- [Upgrade to v0.10](/docs/guides/upgrade-to-v0-10)
 - [Upgrade to v0.9](/docs/guides/upgrade-to-v0-9)
 - [Upgrade to v0.8](/docs/guides/upgrade-to-v0-8)
 - [Observe self-hosted pipelines](/docs/self-hosted/observe-pipelines)

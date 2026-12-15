@@ -97,6 +97,10 @@ permissions on the two databases.
   [Cloud troubleshooting](/docs/guides/troubleshooting#start-with-the-cloud-workflow).
 </Aside>
 
+<Aside type="note" title="Durable cache connection checks">
+  When testing **Durable cache**, preflight runs five latency pings plus a 1,024-byte rolled-back write verification (leaving empty databases intact) and prompts for explicit confirmation if write latency is elevated. Grant your `Durable cache` user `readWrite` permissions (`createCollection` and `createIndex`); permission gaps and credential errors both surface `TS0210026`.
+</Aside>
+
 ## 3. Add sample databases
 
 1. On **Overview**, select **Try sample**. If the setup guide is still open, use **Sample order data** > **Choose samples** instead. **Add Databases** also

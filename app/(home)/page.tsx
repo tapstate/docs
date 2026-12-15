@@ -387,7 +387,8 @@ export default function HomePage() {
           <Link href="/docs/overview/quickstart" className="cursor-pointer text-fd-muted-foreground no-underline transition-colors hover:text-fd-foreground">Local playground</Link>
           <Link href="/docs/connectors" className="cursor-pointer text-fd-muted-foreground no-underline transition-colors hover:text-fd-foreground">Connectors</Link>
           <Link href="/docs/reference/dsl-grammar" className="cursor-pointer text-fd-muted-foreground no-underline transition-colors hover:text-fd-foreground">Reference</Link>
-          <Link href="/docs/releases/v0.9" className="cursor-pointer text-fd-muted-foreground no-underline transition-colors hover:text-fd-foreground">Releases</Link>
+          <Link href="/docs/releases/v0.10" className="cursor-pointer text-fd-muted-foreground no-underline transition-colors hover:text-fd-foreground">Releases</Link>
+          <a href="https://status.tapstate.com" target="_blank" rel="noopener noreferrer" className="cursor-pointer text-fd-muted-foreground no-underline transition-colors hover:text-fd-foreground">Public Status</a>
         </div>
       </footer>
     </main>

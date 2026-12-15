@@ -74,10 +74,10 @@ const descriptionOverrides = {
   'TransformBody.Nest.entries_in_memory': 'Maximum entries kept in memory at each nest level (deployment default 4,000; positive integer, minimum 271 for an explicit override, consistent across all nest steps in a pipeline). Additional entries use the configured backing layer. Omit to use the deployment default.',
   'TransformBody.Nest.max_elements_per_document': 'Maximum embedded elements allowed in one assembled document (deployment default 20,000). Exceeding the limit fails the pipeline. Omit to use the deployment default.',
   'NestRoot.trackKeyChanges': 'When true, moves the assembled document when its root key changes. Requires the source to provide a before image.',
-  'Embed.trackKeyChanges': 'When true, moves an embedded subtree when its array key, parent key, or child-reference key changes. Requires the source to provide a before image.',
+  'Embed.trackKeyChanges': 'When true, moves an embedded subtree when its array key, parent key, or child-reference key changes. Requires the source to provide a before image. No static YAML default; when applying or republishing a Nest whose root.mode is not append, the server writes true for array and rollup embeds unless false is set explicitly.',
   'TransformBody.Nest.state': 'Durable state placement for self-hosted deployments; absent uses the deployment default. Rejected in Cloud with TS0210022.',
   'NestStateStorage.database': 'MongoDB database holding this nest\'s state, shape record, and dead letters in self-hosted deployments. Rejected in Cloud.',
-  'SyncElement.write_mode': 'How rows are written to the target. Upsert requires a primary key in each selected source table\'s discovered schema; append is for insert-only delivery.',
+  'SyncElement.write_mode': 'How rows are written to the target. Upsert matches on the inferred target key (source primary key, nest root key, or aggregate group keys) unless match_fields or match_fields_by_table overrides it; append is for insert-only delivery.',
   'QueryElement.backend': 'Reserved: the sync id whose sink would serve this query as an API. Omit for parallel egress from the view store.',
   'RollupField.type': 'Target numeric type. int64 and decimal convert exactly and refuse rounding, truncation, or overflow; explicit double uses floating-point conversion and can round large integers or high-precision decimals.',
 };

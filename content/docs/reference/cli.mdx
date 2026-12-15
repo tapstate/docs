@@ -56,10 +56,10 @@ same session to read the server's current self-description:
 
 ```console
 tapstate(127.0.0.1:8080)> version
-cli    0.9.0
-server 0.9.0 (127.0.0.1:8080)
+cli    0.10.0
+server 0.10.0 (127.0.0.1:8080)
 dsl    tapstate/v1
-data   4
+data   5
 ```
 
 When connected, `version` reports the CLI version, server version, the list of accepted authoring grammars (`dsl`), and the internal store schema version (`data`). If the server accepts no grammars, `dsl` reports `none`. If the server omits a field entirely, it reports `not reported`. Offline sessions omit `dsl` and `data` because only a running server can report them.
@@ -129,7 +129,7 @@ created. Empty directories created during the attempt can remain.
 
 ### `validate`
 
-Validate resource structure, field values, modes, and references:
+Validate resource structure, field values, modes, and references offline (if validation reports an unrecognized connector name, run `tapstate connectors` against your target server to list available connector IDs):
 
 ```bash
 tapstate validate [-w DIR] [-o text|json|yaml] [path]
@@ -418,6 +418,8 @@ the command. It does not modify the source or pipeline.
 
 ## MCP integration
 
+Use `tapstate mcp` for the local `stdio` gateway, or connect remote clients to **tapstate Cloud Hosted MCP** (`https://cloud.tapstate.com/mcp`) or a self-hosted server's Streamable HTTP endpoint (`/mcp`).
+
 Use `tapstate mcp` when an MCP-compatible host needs to call a running tapstate
 server. The command starts a local stdio gateway; it does not start the server
 or open an interactive CLI prompt. See the [MCP integration reference](/docs/reference/mcp)
@@ -500,9 +502,9 @@ interrupted, inspect `test-result` or `schema` before rerunning the operation.
 | `explain <pipeline-id>` | In a connected session, explain current pipeline observations. |
 | `logs <pipeline-id>` | Read recent node-local logs, including forwarded connector and PDK runtime warnings and errors. |
 | `logs <pipeline-id> --follow` | Stream node-local logs and forwarded connector logs until interrupted. |
-| `snapshot <pipeline-id>` | Read the current snapshot view when one is available. |
+| `snapshot <pipeline-id>` | Read the current snapshot view (`?view=current`), printing `no snapshot` before an active clearing run records its first observation. |
 
-Use <kbd>Ctrl</kbd>+<kbd>C</kbd> to end `status --watch` or `logs --follow`. This ends the local stream, not the pipeline.
+Use <kbd>Ctrl</kbd>+<kbd>C</kbd> to end `status --watch`, `logs --follow`, or data-browser `tail` (including while a WebSocket connection is still opening). This ends the local stream, not the pipeline.
 
 Before the first runtime observation, a known pipeline's status can be `NEW`
 without an observation time. `status --watch` waits for runtime observations.
@@ -661,6 +663,14 @@ When upstream database schemas change and the target is ready to accept the new 
 `--accept` copies the updated models from discovery storage into the pipeline definition, recomputes derived columns, and locks future pipeline starts to the updated schema. Running `--accept` while a pipeline is running is refused with `TS0360027`.
 
 ## Inspect storage operations
+
+For offline maintenance on self-hosted installations (with all servers stopped), use `tapstate-server migrate --tapstate.installation.directory=/var/lib/tapstate/installation` with:
+
+- `--enable-stop-completion` (`CONFIG` v5)
+- `--enable-start-admission` (`CONFIG` v6)
+- `--validation-alerts-status` and `--prepare-validation-alerts="$operation_id"` (operator-assigned lowercase UUID)
+
+Connected cluster operators can also run `tapstate cluster status -o json` alongside `cluster members` to inspect pipeline placement and recovery queue status.
 
 With a matching CLI and three-layer server, use these commands after connecting
 with administrator credentials:

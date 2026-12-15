@@ -80,6 +80,12 @@ tapstate explain pipeline.settings.read_mode
 `explain` describes grammar fields; connector pages document maturity, roles,
 modes, external-system preparation, and limitations.
 
+## Connect via MCP and validate against stored sources
+
+- **MCP transports:** Use **Cloud Hosted MCP** (`https://cloud.tapstate.com/mcp`) for typed **Sources** (`source_create`, `source_update`) and **Pipeline Drafts** (`pipeline_draft_*`), or use self-hosted Streamable HTTP (`/mcp`) or the local `tapstate mcp` stdio gateway for workspace `tapstate/v1` YAML workflows. See [MCP integration](/docs/reference/mcp).
+- **Validating or applying against saved sources:** On `stdio`, self-hosted `/mcp`, or REST `/api/artifacts:validate` and `:apply`, pass `resolveStored: true` and submit only the Pipeline drafts (or include new/edited Sources in the same batch) instead of repeating saved `sources:` entries. When validating a Source-only batch, check `pipelineInputHints` if a Source omits `mode` before referencing it from a Pipeline.
+- **Authoring references:** Check [DSL fields](/docs/reference/dsl-fields), [Transforms](/docs/reference/transforms), and [View and serve](/docs/reference/view-and-serve) for `from` syntax, target `match_fields`, and Nest `trackKeyChanges` defaults before generating drafts.
+
 ## Safety boundaries
 
 - Keep credentials in environment variables.

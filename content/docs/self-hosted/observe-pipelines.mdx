@@ -73,6 +73,8 @@ but a coded server refusal ends the watch and reports the code. Press
 
 ### Read the execution plan
 
+Execution plan details include `nodes[].reasons` explaining width decisions (`requested-one`, `source-reads-not-split`, `single-target-keyless`, `key-not-derivable`, `match-key-order`, `state-has-one-writer`, `rounded-up`, `rounded-down`, and `budget:<name>`).
+
 When available, status includes a `plan` describing requested and effective
 parallelism for each node, member counts, and batching. `awaitingRebalance`
 lists cluster members that joined after the run was planned and have no part
@@ -179,7 +181,7 @@ See [CLI position commands](/docs/reference/cli#inspect-and-adjust-checkpoint-po
 snapshot orders_to_operational_state
 ```
 
-The snapshot REST endpoint and CLI return `initialLoad`, with current-run
+The CLI requests `GET /api/pipelines/{id}/snapshot?view=current`, and supporting servers include `"snapshotView": "current"`. Between an accepted clearing start and the replacement execution's first observation, `?view=current` omits stale `initialLoad` tables and the CLI prints `no snapshot`, whereas `GET /api/pipelines/{id}/snapshot` without `view=current` returns the last published snapshot. The snapshot response returns `initialLoad` with current-run
 progress for every table requiring an initial load:
 
 | Stage | Meaning |
@@ -234,10 +236,12 @@ omits table lag.
   Operators can change `tapstate.metrics.history.sample-interval` and
   `tapstate.metrics.history.retention`.
 - Read the effective range and retention cutoff. Old samples may have expired.
-- Keep resets and gaps visible. A missing rate or `NO_RETAINED_SAMPLES` is not
-  zero throughput. Two adjacent samples from a run that has not delivered any
-  records can establish a measured zero rate, even before outbound counters
-  first appear.
+- Keep resets and gaps visible. Short completed initial loads still record
+  baseline and target-confirmed output counts, and pausing then resuming a
+  pipeline preserves cumulative delivery counters across sessions. A missing
+  rate or `NO_RETAINED_SAMPLES` is not zero throughput. Two adjacent samples
+  from a run that has not delivered any records can establish a measured zero
+  rate, even before outbound counters first appear.
 - Continue with `nextCursor` while repeating the original query. Cursors expire
   after 10 minutes; restart the query if one expires. Results are eventually
   consistent, not a fixed audit snapshot.

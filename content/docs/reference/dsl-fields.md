@@ -123,13 +123,13 @@ for the current runtime boundary.
 | `ViewBlock.Use.use` | string | yes | — | — | Name of the externally defined view to reuse. |
 | `ViewBlock.Use.from` | `FromRef` | yes | — | — | The upstream source this view consumes records from. |
 | `ServeBlock.Inline.id` | string | no | — | — | Optional id for this serve block. |
-| `ServeBlock.Inline.from` | `FromClause` | yes | — | — | The data source this serve block exposes. |
+| `ServeBlock.Inline.from` | `FromRef` or array<`FromRef`> | yes | — | — | The data source this serve block exposes. |
 | `ServeBlock.Inline.sync` | array<`SyncElement`> | no | — | — | Tables continuously synchronized to the serving layer. |
 | `ServeBlock.Inline.query` | array<`QueryElement`> | no | — | — | Read endpoints exposed for querying the served data. |
 | `ServeBlock.Inline.push` | array<`PushElement`> | no | — | — | Push endpoints that stream changes to downstream consumers. |
 | `ServeBlock.Use.id` | string | no | — | — | Optional id for this serve block; defaults to the referenced definition name. |
 | `ServeBlock.Use.use` | string | yes | — | — | Name of the reusable serve definition to use. |
-| `ServeBlock.Use.from` | `FromClause` | yes | — | — | The data source this serve block exposes. |
+| `ServeBlock.Use.from` | `FromRef` or array<`FromRef`> | yes | — | — | The data source this serve block exposes. |
 
 ## Node execution
 
@@ -179,7 +179,7 @@ for the current runtime boundary.
 | `Embed.key` | array<string> | no | — | — | Fields that identify one row of this embed's stream. Absent means the stream's own declared key is used, and a stream that declares none is refused. |
 | `Embed.arrayKey` | array<string> | no | — | — | Fields that tell one element apart from the others in the same array, which may be unique only within that array. Absent means the row identity above is used. |
 | `Embed.ignoreUpdates` | boolean | no | — | — | When true, updates to the child rows are not propagated into the parent. |
-| `Embed.trackKeyChanges` | boolean | no | — | — | When true, moves an embedded subtree when its array key, parent key, or child-reference key changes. Requires the source to provide a before image. |
+| `Embed.trackKeyChanges` | boolean | no | — | — | When true, moves an embedded subtree when its array key, parent key, or child-reference key changes. Requires the source to provide a before image. No static YAML default; when applying or republishing a Nest whose root.mode is not append, the server writes true for array and rollup embeds unless false is set explicitly. |
 | `Embed.embed` | array<`Embed`> | no | — | — | Further children embedded beneath this one, forming a nested tree. |
 | `Embed.rollup` | object | no | — | — | Fields computed over this embed's live elements and written on its parent, keyed by field name. Allowed on array and rollup embeds; a rollup embed must declare at least one. |
 | `Embed.orOn` | array<object> | no | — | — | Further ways to match the child row, each mapping child fields to parent fields like on. They are tried in order after on, and the first one that matches a live row supplies the child. Only for an embed that points at one shared row (many to one). |
@@ -218,11 +218,14 @@ for the current runtime boundary.
 | `Storage.Cold.partition_by` | array<string> | no | — | — | Fields to partition cold data by. |
 | `SyncElement.id` | string | no | — | — | Optional id for this sync element; generated from its position when omitted. |
 | `SyncElement.source` | string | yes | — | — | Reference to a kind: source connection supplier that provides the target connector and config. |
-| `SyncElement.write_mode` | `WriteMode` | no | upsert | `upsert`, `append` | How rows are written to the target. Upsert requires a primary key in each selected source table's discovered schema; append is for insert-only delivery. |
+| `SyncElement.write_mode` | `WriteMode` | no | upsert | `upsert`, `append` | How rows are written to the target. Upsert matches on the inferred target key (source primary key, nest root key, or aggregate group keys) unless match_fields or match_fields_by_table overrides it; append is for insert-only delivery. |
 | `SyncElement.rename` | `RenameSpec` | no | — | — | Rules for renaming the target table and columns relative to the pipeline output. |
 | `SyncElement.ddl` | `DdlPolicy` | no | fail | `apply`, `ignore`, `fail` | Policy controlling how schema changes are applied to the target store. |
 | `SyncElement.on_full_load` | `OnFullLoad` | no | append | `clear`, `append`, `fail` | Treatment of existing target rows before a new full load. Continuation from retained state and CDC-only runs do not clear rows; an explicit full rebuild after cache loss applies this policy. |
 | `SyncElement.execution` | `ExecutionSpec` | no | — | — | How this node runs: its target total parallelism across the cluster and its batch. |
+| `SyncElement.match_fields` | array<string> | no | — | — | Ordered target fields used to match rows when upserting; omitted fields retain the inferred key. |
+| `SyncElement.match_fields_by_table` | object | no | — | — | Ordered target match fields by final physical table name; overrides match_fields for that table. |
+| `SyncElement.create_match_index` | boolean | no | false | — | When true, create a matching index on the target write key during target preparation (unique when the key is proven unique, non-unique otherwise). |
 | `RenameSpec.map` | object | no | — | — | Explicit per-table rename map from source name to target name; takes highest priority. |
 | `RenameSpec.case` | `RenameCase` | no | — | `upper`, `lower`, `camel`, `pascal` | Case transform applied to table names before prefix/suffix rules. |
 | `RenameSpec.prefix` | string | no | — | — | Prefix prepended to each target table name. |
@@ -240,7 +243,7 @@ for the current runtime boundary.
 |---|---|---|---|---|---|
 | `SourceRef` | string or `SourceRef.Spec` | — | — | — | A source this pipeline reads from: a bare source id or a reference with local settings. |
 | `TableRef` | string or `TableRef.Spec` | — | — | — | A table selected from the source: a bare name, a regex pattern, or an object with per-table configuration. |
-| `FromClause` | array<`FromRef`> or object | — | — | — | The upstream wiring of a transform step: either a list of references for streaming steps, or a map of named upstreams for nest and join. A join's map names one source table per alias - never another step, and never a /…/ pattern. |
+| `FromClause` | `FromRef` or array<`FromRef`> or object | — | — | — | The upstream wiring of a transform step: a reference or list of references for streaming steps, or a map of named upstreams for nest and join. A join's map names one source table per alias - never another step, and never a /…/ pattern. |
 | `FromRef` | string | — | — | — | An upstream reference: either a literal token (step id, table name, or source_id.table) or a /…/ regex matching multiple upstreams. |
 | `FieldRule` | value | — | — | — | One field projection rule: rename a source field, drop a field, set a literal value, or compute a value from a CEL expression. |
 | `PushFormat` | string or object | — | — | — | Shape of the egress payload pushed to the target; absent means the default tapstate envelope. |

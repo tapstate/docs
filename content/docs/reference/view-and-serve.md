@@ -127,7 +127,8 @@ serve:
 ```
 
 An inline serve block uses the same `sync`, `query`, and `push` arrays and
-requires `from`.
+requires `from`. `serve.from` (like streaming transform `from`) accepts either a
+single upstream reference or an ordered list.
 
 ### `sync`
 
@@ -135,6 +136,9 @@ Each element requires a target connection ID in `source` and can include:
 
 - `id`;
 - `write_mode`: `upsert` or `append`;
+- `match_fields`: optional ordered list of top-level scalar field names (`string`) used to match target rows when `write_mode` is `upsert`; omitted fields keep the inferred target key (source primary key, `nest` root key, or `aggregate` group keys);
+- `match_fields_by_table`: optional per-table override map keyed by final target table name (after `rename` rules);
+- `create_match_index`: boolean (default `false`, `upsert` only) creating a target matching index during preparation;
 - `ddl`: `apply`, `ignore`, or `fail`;
 - `on_full_load`: `append` (default), `clear`, or `fail`;
 - target table rename rules;
@@ -197,14 +201,40 @@ serve:
         suffix: _v1
 ```
 
-Rename rules apply to the table reaching the sink. After a Nest or Join,
-that can be the assembled output's name rather than an input table name. Use
-[resolved output locations](/docs/reference/rest-api#locate-a-materialized-collection)
-to locate the resulting collection.
+Rename rules apply to the table name reaching the sink. Single-stream transforms such as `map` and `filter` keep the upstream table name (and `nest` keeps the `root` table name), whereas `aggregate` publishes a table named after the `aggregate` step `id`. Entries in `rename.map` must match that emitted table name rather than a `map`/`filter`/`nest` step `id`—unmatched `rename.map` keys have no effect. Use [resolved output locations](/docs/reference/rest-api#locate-a-materialized-collection) to locate the resulting collection.
 
 An exact entry in `map` has priority. For every other table, tapstate applies
 `case` first and then adds `prefix` and `suffix`. Accepted `case` values are
 `upper`, `lower`, `camel`, and `pascal`.
+
+### Target match fields
+
+Use `match_fields` (or `match_fields_by_table` keyed by final target table name after `rename`) when `write_mode` is `upsert` and target writes should match a business key other than the inferred target key (source primary key, `nest` root key, or `aggregate` group keys). Any top-level scalar output field is eligible; `MAP`, `ARRAY`, `JSON`, and missing fields are rejected.
+
+Behavior depends on whether the selected fields form a proven unique candidate identity (`REQUIRED`, `NON_NULL` integer or string matching a unique candidate key in the producer model):
+
+- **Proven unique key:** Updates that modify the match key execute `DELETE` on the old key plus `UPSERT` on the new key (creating a new physical record key in targets such as MongoDB), and `create_match_index: true` creates a unique index.
+- **Non-unique or unproven scalar key:** Pipeline authoring and Builder surface an advisory strategy warning, updates upsert only the `after` image (leaving rows written under previous match values in place), and `create_match_index: true` creates a regular non-unique index.
+
+`match_fields`, `match_fields_by_table`, and `create_match_index: true` are disallowed when `write_mode` is `append`.
+
+```yaml title="pipelines/orders-by-business-key.tap.yml" structure-only
+version: tapstate/v1
+kind: pipeline
+id: orders_by_business_key
+source: pg_orders
+serve:
+  from: orders
+  sync:
+    - source: warehouse
+      write_mode: upsert
+      rename:
+        prefix: archive_
+      match_fields: [tenant_id, order_no]
+      match_fields_by_table:
+        archive_orders: [tenant_id, external_order_no]
+      create_match_index: true
+```
 
 ### `query`
 

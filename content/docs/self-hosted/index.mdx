@@ -33,7 +33,7 @@ You do not need to install the CLI separately to run the playground. The
 | Place or move Nest state in the v0.7 layout | [Move Nest state](/docs/guides/move-nest-state) |
 | Monitor runs, logs, and Prometheus or OTLP exports | [Observe self-hosted pipelines](/docs/self-hosted/observe-pipelines) |
 | Diagnose CLI, Docker playground, and server issues | [Troubleshoot self-hosted deployments](/docs/self-hosted/troubleshooting) |
-| Upgrade a v0.8 server or migrate from v0.7 | [Upgrade to v0.9](/docs/guides/upgrade-to-v0-9) |
+| Upgrade a v0.9 server or migrate from v0.7 | [Upgrade to v0.10](/docs/guides/upgrade-to-v0-10) |
 
 These procedures assume you control the server and its storage. Plan database
 access, credentials, network exposure, monitoring, backups, and recovery for
@@ -108,16 +108,17 @@ version to your target server release.
 ## Upgrade an existing deployment
 
 Read the guide for your target version before replacing server or connector
-artifacts. Existing v0.8 three-layer installations upgrade to v0.9 in place
-with optional CONFIG version 4 activation; upgrading from the older v0.7
+artifacts. Existing v0.9 three-layer installations upgrade to v0.10 in place
+with optional CONFIG version 5 or 6 activation; upgrading from the older v0.7
 single-store layout still requires a separate three-layer installation. Review
 backup, storage preparation, and rollback requirements before cutover.
 
+- [Upgrade to v0.10](/docs/guides/upgrade-to-v0-10)
 - [Upgrade to v0.9](/docs/guides/upgrade-to-v0-9)
 - [Upgrade to v0.8](/docs/guides/upgrade-to-v0-8)
 - [Upgrade to v0.7](/docs/guides/upgrade-to-v0-7)
 - [Upgrade to v0.6](/docs/guides/upgrade-to-v0-6)
 
-Use [v0.9 release notes](/docs/releases/v0.9) for version-specific changes and
+Use [v0.10 release notes](/docs/releases/v0.10) for version-specific changes and
 limits. These server upgrade procedures are separate from managing a hosted
 [Cloud Cluster](/docs/manage/clusters).

@@ -132,9 +132,10 @@ replication:
 1. **Select Input Table (required).** Under **Or choose a source and table
    manually**, select **Choose a source** and **Table** (for example,
    `cloud_orders`), confirm its discovered primary key (`id`), and select
-   **Confirm Input Table**. Each source row becomes one output document. For
-   direct 1:1 table sync without nesting or row transforms, continue straight
-   to step 4.
+   **Confirm Input Table**. Each source row becomes one output document. Choose
+   **Snapshot only** when you want a one-time initial load without continuous
+   CDC streaming. For direct 1:1 table sync without nesting or row transforms,
+   continue straight to step 4.
 2. **Add Related Table (optional, document assembly).** Select **+ Add Related
    Table** below the input card, choose a **Relationship Semantic**, pick the
    **Child Data Source** and **Child Table** (from the same source or another
@@ -147,24 +148,34 @@ replication:
    | **Array `[]`** | `1:N` | Embeds matching child rows as a JSON array (`[]` when empty); requires a child primary key | Embed `cloud_order_items` where `order_id = cloud_orders.id` into `items` |
    | **Flatten** | `1:1` or `1:0..1` | Merges related fields directly onto the root document | Promote customer fields onto the order root |
 
-   Child rows must carry the parent's key (`order_id = id`), and primary and
-   relationship keys must remain immutable in the builder. For stream-to-stream
-   joins between independent sources, use **Join** in
+   Child rows match the parent through the join condition (including ordered
+   fallback alternatives and child row keys when configured). Publishing an
+   `upsert` pipeline enables key-change tracking (`trackKeyChanges`) by default
+   on `array` and `rollup` embeds, which requires source CDC before-images
+   unless you set `trackKeyChanges: false`; see
+   [Nest structural key changes](/docs/guides/nest-structural-key-changes). For
+   stream-to-stream joins between independent sources, use **Join** in
    [Build with DAG Designer](#build-with-dag-designer) or YAML.
 3. **Add transform (optional, row processing).** Under **Transform**, select
-   **+ Add transform** and choose **Configure step** on **Filter**, **Map**,
-   **Unwind**, **JavaScript**, or **Union** to filter or reshape records inline
-   before delivery (keep primary keys and relationship columns needed
-   downstream).
+   **+ Add transform** and choose **Configure step** on **Filter**, **Map**
+   (with **Keep deleted rows** to write soft-delete flags instead of dropping
+   deletes), **Aggregate** (single-stream grouped or global summaries with
+   custom output table names), **Unwind**, **JavaScript**, or **Union** to
+   filter, summarize, or reshape records inline before delivery (keep primary
+   keys and relationship columns needed downstream).
 
-   [![Transform step picker in Pipeline builder showing Filter, Map, Unwind, JavaScript, and Union](/images/cloud/pipeline-builder-transforms.png)](/images/cloud/pipeline-builder-transforms.png)
+   [![Transform step picker in Pipeline builder showing Filter, Map, Unwind, JavaScript, and Union (screenshot predates the Aggregate card)](/images/cloud/pipeline-builder-transforms.png)](/images/cloud/pipeline-builder-transforms.png)
 
 4. **Configure the MongoDB Atlas destination (required).** Under **MongoDB
    Atlas (`atlas-store`)**, confirm **Atlas destination**, enter an unused
    **Target table** (collection) name such as `cloud_order_state`, and choose
    **Write strategy**:
-   - `upsert` (default): inserts, updates, and deletes target documents by key
-     (requires discovered primary keys).
+   - `upsert` (default): inserts, updates, and deletes target documents by the
+     discovered primary key, or by ordered custom **Match fields** on top-level
+     scalar columns. Enable **Create index on match fields** to build the
+     supporting target index; non-unique or unproven scalar keys show an
+     advisory warning before publishing (see
+     [Target match fields](/docs/reference/view-and-serve#target-match-fields)).
    - `append`: insert-only delivery without key-based updates or deletes.
 
 The builder saves edits automatically. Wait for **Draft saved** (or **Auto-Saved**
@@ -180,8 +191,11 @@ view **DSL Preview**.
 
 Preview reads a bounded source sample without writing to the destination. It has
 a 45-second deadline, reads at most 100 root rows, and displays Mongo Extended
-JSON when target codecs are available (or logical JSON otherwise). Resolve any
-preview error before starting the pipeline.
+JSON when target codecs are available (or logical JSON otherwise). For
+**Aggregate** steps, preview evaluates an ephemeral in-memory sample and
+discards temporary state afterward; inspect the target collection after running
+the pipeline for full-dataset totals. Resolve any preview error before starting
+the pipeline.
 
 ## 4. Publish and start
 
@@ -279,8 +293,9 @@ also want to end the Cluster subscription.
 self-hosted deployments (not **DAG Designer** or the locked **Order 360 demo**;
 for external AI agents on self-hosted servers, see
 [MCP integration](/docs/reference/mcp)). Using discovered source schemas, it
-drafts or updates replication, transform, or assembly pipelines for review
-before applying changes.
+drafts or updates replication, transform, target `match_fields`, and document
+assembly pipelines (including canonical Nest child keys) for review before
+applying changes.
 
 <Tabs items={["Cloud", "Self-hosted"]} groupId="deployment" persist label="Deployment">
 <Tab value="Cloud">
@@ -349,14 +364,15 @@ mapping multiple tables in one canvas.
   **Destination** nodes on the canvas. Available transform nodes (see
   [Transform reference](/docs/reference/transforms) for full semantics):
   - **Filter:** Keep only records that match a condition expression.
-  - **Map:** Rename, remove, add, or compute fields on each record.
+  - **Map:** Rename, remove, add, or compute fields on each record, or retain soft-delete markers.
+  - **Aggregate:** Compute grouped or global summaries over a single stream.
   - **Join:** Enrich a driving fact stream with fields from dimension tables by equality key.
   - **Union:** Combine compatible records from multiple inputs into a single stream.
   - **Nest:** Assemble related parent and child tables into nested objects, arrays, or flattened fields.
   - **Unwind:** Expand array elements into separate output records.
   - **JavaScript:** Run custom JavaScript logic to reshape or enrich records.
-  To configure `aggregate` steps or `nest` rollup fields, author the pipeline in
-  YAML (see [Transform reference](/docs/reference/transforms)).
+  To configure `nest` rollup fields, author the pipeline in YAML (see
+  [Transform reference](/docs/reference/transforms)).
 - **Destination settings:** Select the destination node and configure
   **Destination** (your default `atlas-store` destination in Cloud, or
   `Views · tapstate_views` in self-hosted setups as shown above), **Table
@@ -383,6 +399,12 @@ When an unexpected non-empty target triggers `target-not-empty` under
 delete rows removed while stopped), while **Clear** deletes existing target rows
 before loading and permanently sets `on_full_load: clear` on that writer. Shared
 Views/Serve targets offer **Keep** only.
+
+When `CONFIG` version `6` start admission checks are enabled
+(`migrate --enable-start-admission`), start checks also verify required `UPDATE`
+and `DELETE` before-image coverage before running: `TS0290013` (`BLOCK`) refuses
+startup when required coverage is known to be missing, and `TS0290014` (`WARN`)
+flags coverage that cannot be confirmed before execution.
 
 #### Completed snapshot restarts
 

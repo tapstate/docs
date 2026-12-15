@@ -59,6 +59,8 @@ from the pipeline's validation page rather than the builder sidebar.
 
 ## Stop and update a pipeline
 
+Stopping an active pipeline waits for execution and capture teardown before settling into `STOPPED`. Snapshot-only pipelines that have already finished in `COMPLETED` can be deleted directly without stopping first.
+
 1. Select **Stop** in the pipeline actions.
 2. Choose **Stop and keep state** to pause while keeping checkpoints for the
    next start. Choose **Stop and clear state** only when you want to discard

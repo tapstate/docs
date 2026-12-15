@@ -75,6 +75,8 @@ subcommand or pipe input for non-interactive scripts.
 
 ## Troubleshoot three-layer installation and browser access
 
+- **`TS0210026` during storage setup or `storage test`:** Check whether the failure reports rejected credentials or insufficient permissions (`createCollection`, `createIndex`, or `listCollections` on the target database, including `Durable cache` capability metadata initialization). If `Durable cache` preflight flags high write latency during its 1,024-byte rolled-back check, confirm the latency prompt or inspect MongoDB cluster RTT.
+- **`Connection reset by peer` after restarting `server` in Docker quickstart:** Because `browser-gateway` shares the `server` container network, run `docker compose restart --no-deps browser-gateway` after restarting `server` individually.
 - **`403 TS0210017` (or `409 TS0210018`) on `/auth/bootstrap`:** Three-layer
   installations do not bootstrap from `/auth/bootstrap`. Initialize the
   `Configuration`, `Durable cache`, and `Application data` layers first and
@@ -350,6 +352,10 @@ checkpoints from being written, but they do not repair existing ones.
 Start with the pipeline's monitoring and logs pages, or use the
 [observation interfaces](/docs/self-hosted/observe-pipelines) for repeatable
 CLI diagnostics.
+
+- **`TS0290013` / `TS0290014` (CDC before-image startup admission):** When `CONFIG` version `6` is enabled (`migrate --enable-start-admission`), `TS0290013` blocks startup when required `UPDATE`/`DELETE` before-image coverage is known to be missing (for example PostgreSQL without `REPLICA IDENTITY FULL` on key-tracked Nest embeds), and `TS0290014` warns when coverage cannot be verified before the pipeline runs.
+- **`TS0490012` / `TS0490026` / `TS0060024` (Nest key tracking):** `append`-mode roots reject `trackKeyChanges` (`TS0490012`); key-tracked embeds require full row before-images (`TS0060024` / `TS0490026`). Set `trackKeyChanges: false` if array/rollup keys do not change.
+- **`TS0480050` / `TS0350014` / `TS0360037` / `TS0480043` (Target match-field edits & recovery):** `TS0480050` blocks unverified match-field edits on retained tables; `TS0350014` flags a private reader timeout waiting to confirm a match-key switch; `TS0360037` requires a clearing snapshot after removing explicit match fields; `TS0480043` blocks resets/manual position shifts (`HTTP 409`) while an earlier target key move is still awaiting restart confirmation.
 
 | Code or symptom | What to check |
 |---|---|

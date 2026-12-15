@@ -16,10 +16,7 @@ This applies to a root key, an embedded row's parent key, and an embedded array
 key. The current published path can assemble MySQL and PostgreSQL data into
 MongoDB-backed operational state.
 
-In tapstate Cloud, model nested documents in the Pipeline builder around immutable
-root, parent, and array keys. The `trackKeyChanges` field documented below is a
-`.tap.yml` configuration option for file-based pipelines on self-hosted servers
-(see [CLI and automation](/docs/self-hosted#cli-and-automation)).
+In **Pipeline builder** and `tapstate/v1` YAML, applying or republishing a Nest whose `root.mode` is not `append` automatically writes `trackKeyChanges: true` on `array` and `rollup` embeds that omit the field (`false` opts out). Already-applied pipelines keep their stored setting on restart until reapplied; `root`, `object`, and `flat` targets remain explicit opt-in, and `root.mode: append` rejects `trackKeyChanges` (`TS0490012`).
 
 ## Enable tracking only on mutable branches
 
@@ -97,6 +94,8 @@ tree:
 
 Also test the [document size and update rate](/docs/guides/nest-throughput)
 that these moves can produce.
+
+When a Nest pipeline writes to an `upsert` target with proven-unique `match_fields` or `match_fields_by_table`, structural key moves preserve logical document identity across matching updates—including child-table batches and restarts—without duplicating documents under stale match keys.
 
 ## Next steps
 

@@ -64,6 +64,15 @@ Open **Plans & billing** in the organization console to view or manage your
 Cluster subscriptions. If a billing action is disabled for your account, ask an
 organization owner to complete it. See [Pricing and billing](/docs/manage/billing).
 
+## Connect AI (MCP) and authorized apps
+
+Cluster owners and operators can connect remote AI clients directly to **tapstate Cloud** (`https://cloud.tapstate.com/mcp`) using OAuth 2.1:
+
+- Open **Connect AI (MCP)** on **Clusters** or **Connect MCP** inside a Cluster sidebar to authorize an MCP client with `workload:read` (read-only) or `workload:read workload:write` (read and write).
+- Open **Settings → Authorized apps** to review active OAuth grants and revoke MCP client access at any time.
+
+See [MCP integration](/docs/reference/mcp#connect-to-tapstate-cloud) for endpoint details, Cluster runtime version requirements, and client setup.
+
 ## Open support
 
 Open **Support** in the organization console to submit a ticket (**Create a

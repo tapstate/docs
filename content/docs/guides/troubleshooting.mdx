@@ -53,6 +53,8 @@ credentials, connection URIs, payment details, and customer data first.
 
 Review the start-check report before proceeding:
 
+- `TS0290013` (blocked before clearing targets): Upstream CDC input lacks required `UPDATE`/`DELETE` before-image coverage (for example `REPLICA IDENTITY FULL` on PostgreSQL when `trackKeyChanges` is enabled on Nest embeds). Fix the source logging setting or opt out with `trackKeyChanges: false` where appropriate before retrying.
+- `TS0290014` (warning): Before-image coverage could not be verified across the requested reader or retention window; verify upstream log configuration and monitor pipeline logs.
 - `TS0280006` (confirmation required): Review the finding, affected target, and
   full-load policy before choosing an action. Choosing **Clear** also saves
   `on_full_load: clear` for future full loads.
@@ -254,6 +256,12 @@ underscore before writing to the destination.
 
 | Diagnostic | What it means | What to do |
 |---|---|---|
+| `TS0490012` | `trackKeyChanges` cannot be enabled when `root.mode: append`. | Remove `trackKeyChanges: true` or switch the root to `upsert`. |
+| `TS0060024` | Connector read/capture failure (`Connector '{connector}' failed while reading: {detail}`). Common causes include connectivity loss or missing upstream before-image logging (`binlog_row_image=MINIMAL` or missing PostgreSQL `REPLICA IDENTITY FULL`). | Inspect `{detail}`: verify source connectivity and credentials, or enable full row before-images (or set `trackKeyChanges: false` when structural keys do not change). |
+| `TS0480050` | Target `match_fields` or `match_fields_by_table` selection could not be verified on restart for a retained table. | Stop with `--keep-state` and restore the previous match fields, or reset and reload from a clean clearing snapshot. |
+| `TS0350014` | Waiting for a private reader heartbeat/change before applying an edited target match selection timed out. | Keep state, check source connectivity and log retention, and retry when active (or restore prior match fields). |
+| `TS0360037` | Removing explicit match fields after a reset requires a clearing snapshot on affected targets before resuming. | Start with `on_full_load: clear` on every affected target. |
+| `TS0480043` | A prior target match-key change left its confirmation interval unresolved. | Keep state and target data intact, restart to settle verification, and do not reset or move positions manually while pending (`HTTP 409`). |
 | `TS0460003` | (WARNING) Estimated `nest` rollup state exceeds about 1 MB per document. | Filter the level upstream or compute the summary with `aggregate` outside the document. |
 | `TS0490027` | An update on a stream behind a pointed-at embed carried no before image, preventing the engine from unlinking the row's prior reference. | Configure the stream's source to send before images (such as PostgreSQL `REPLICA IDENTITY FULL`). |
 | `TS0490026` | An update on a stream tracking key changes carried an earlier row image missing key columns. | Configure the source to send whole row images (MySQL `binlog_row_image=FULL` or PostgreSQL `REPLICA IDENTITY FULL`), or turn key-change tracking off. |

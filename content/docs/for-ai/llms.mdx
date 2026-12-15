@@ -55,6 +55,11 @@ The public site does not currently expose standalone JSON Schema or example-corp
   documentation contract and machine-readable context. The status is separate
   from guide maturity and does not add an artifact or runtime support claim.
 
+## AI interfaces and DSL capabilities
+
+- **MCP transports:** Connect remote AI clients via **tapstate Cloud Hosted MCP** (`https://cloud.tapstate.com/mcp`, OAuth 2.1) or **self-hosted Streamable HTTP** (`/mcp`, scoped `cyxt_` Bearer token), or run the local `tapstate mcp` stdio gateway. See [MCP integration](/docs/reference/mcp).
+- **Pipeline capabilities covered:** Indexed pages document `filter`, `map`, `js`, `union`, `unwind`, `nest`, `aggregate`, and `join` transforms alongside `serve.sync[]` target matching (`match_fields`, `match_fields_by_table`, `create_match_index`).
+
 ## What assistants can do with these docs
 
 With canonical page Markdown, an assistant can:

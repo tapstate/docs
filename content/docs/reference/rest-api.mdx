@@ -55,15 +55,15 @@ curl -sS http://127.0.0.1:8080/version
 
 ```json
 {
-  "version": "0.9.0",
+  "version": "0.10.0",
   "dslVersions": ["tapstate/v1"],
-  "dataVersion": 4
+  "dataVersion": 5
 }
 ```
 
 `version` identifies the server release. `dslVersions` lists the accepted
 authoring grammars, and `dataVersion` identifies the Configuration store schema
-(`4` on v0.9.0 with first-clearing-Stop enabled; v0.8 uses `3` and v0.7
+(`5` on fresh `v0.10.0` installs with durable Stop completion enabled, `6` with CDC start admission enabled while preserving the store's prior base feature level, or `1`–`4` when preserving an unmigrated three-layer store; `v0.7`
 single-store deployments report `12`). Check these values after an upgrade;
 installing a newer CLI does not change them.
 
@@ -211,8 +211,8 @@ do not use this field as a pipeline readiness check.
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/artifacts:apply` | Parse, validate, and apply a batch of raw YAML drafts. |
-| `POST` | `/api/artifacts:validate` | Parse and validate a batch of raw YAML drafts without storing them. |
+| `POST` | `/api/artifacts:apply` | Parse, validate, and apply a batch of raw YAML drafts (accepts `resolveStored: true` to reference saved Sources without repeating them in `drafts`). |
+| `POST` | `/api/artifacts:validate` | Parse and validate a batch of raw YAML drafts without storing them (accepts `resolveStored: true` for saved Sources; returns `pipelineInputHints` on Source-only batches when a Source omits `mode`). |
 | `GET` | `/api/artifacts` | List stored artifacts; optional `kind` query parameter. |
 | `GET` | `/api/artifacts/{id}` | Read one stored artifact. |
 | `DELETE` | `/api/artifacts/{id}` | Permanently remove one stored artifact; requires `If-Match` with the current content hash. |
@@ -362,6 +362,7 @@ retrying.
 | `PUT` | `/api/sources/{id}` | Replace a source using `If-Match`. |
 | `DELETE` | `/api/sources/{id}` | Delete a source using `If-Match`. |
 | `GET` | `/api/sources/{id}/schema` | Read the discovered schema scoped specifically to the source's selected tables. |
+| `POST` | `/api/sources/{id}:discover-schema` | Discover and persist schema for an applied Source using its saved server configuration. |
 
 `GET /api/sources/{id}/schema` filters the discovered schema to only the tables declared in the source's `tables` configuration. To inspect the full catalog of all discovered tables across the database, use `GET /api/connections/{id}/schema`.
 
@@ -555,7 +556,7 @@ see [Cluster storage setup](/docs/quickstart#2-connect-storage) and
 | `POST` | `/api/storage/setup/commit` | Save the tested binding and continue initialization. |
 | `POST` | `/api/storage/setup/status` | Read the original setup operation by `operationId`. |
 | `POST` | `/api/storage/setup/activate` | Continue activation of the original saved binding when allowed. |
-| `POST` | `/api/storage/recovery/plan` | Preview the affected scope before recovery. |
+| `POST` | `/api/storage/recovery/plan` | Preview the affected scope before recovery (`PIPELINE`, `CLUSTER`, `SHARED_SRS`, or `CLUSTER_HISTORY_RESET`). |
 | `POST` | `/api/storage/recovery/confirm` | Confirm the exact recovery plan and revision. |
 | `POST` | `/api/storage/recovery/status` | Read the original recovery operation by `operationId`. |
 | `POST` | `/api/configuration/export` | Export selected configuration as an encrypted transfer package. |
@@ -1057,6 +1058,7 @@ Saving or compiling a draft does not start a pipeline.
 | `PUT` | `/api/pipelines/{id}/draft` | Replace a draft using `If-Match`. |
 | `DELETE` | `/api/pipelines/{id}/draft` | Discard a draft using `If-Match`; returns `204`. |
 | `POST` | `/api/pipelines/{id}/draft:preview` | Compile the saved draft or an unsaved candidate to an artifact and DSL. |
+| `POST` | `/api/pipelines/{id}/draft:node-models` | Read resolved output models and field refresh status for selected draft nodes (`revision`, `nodeIds`, optional `table`). |
 | `POST` | `/api/pipelines/{id}/draft:publish` | Compile and apply a draft at the stated revision. |
 | `POST` | `/api/pipelines/{id}/draft:rebase` | Update the draft's base artifact hash after an explicit conflict review. |
 
@@ -1131,7 +1133,7 @@ perform the appropriate draft and lifecycle operations.
 
 Running Pipelines automatically retry recoverable source read failures from
 saved progress. Administrators inspect and update retry policy through these
-endpoints (`Cache-Control: no-store`):
+endpoints (`Cache-Control: no-store`, and `Cache-Control: no-store, no-transform` on strong-ETag Source, Pipeline, Draft, and View responses):
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -1216,7 +1218,7 @@ Position document shape:
 | `GET` | `/api/pipelines/{id}/metrics` | Open metric map, opaque `opaque-v1:<sha256>` position fingerprints, `positionsNotCollected`, and structured `facts` (table series capped at 1,000 named tables) |
 | `GET` | `/api/pipelines/{id}/metrics/history` | Bounded output-rate, optional `cdcDelivery` latency, and selected-table lag history |
 | `GET` | `/api/pipelines/{id}/explain` | Explanation derived from current observation evidence |
-| `GET` | `/api/pipelines/{id}/snapshot` | Legacy per-table snapshot progress and optional current-run `initialLoad` |
+| `GET` | `/api/pipelines/{id}/snapshot` | Published per-table snapshot progress, or `?view=current` (`"snapshotView": "current"`) omitting stale `initialLoad` during an active clearing pass. |
 | `GET` | `/api/pipelines/{id}/logs` | Bounded node-local log tail isolated to the Pipeline's current logical lifetime |
 | `GET` | `/api/pipelines/{id}:log-level` | Read the current runtime node-local log threshold (`ERROR`, `WARN`, `INFO`, `DEBUG`, or `TRACE`) |
 | `POST` | `/api/pipelines/{id}:log-level` | Update the runtime node-local log threshold (`{"level": "DEBUG"}`) without restarting the Pipeline |

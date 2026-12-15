@@ -147,6 +147,8 @@ for diagnostic codes.
 
 ### Soft deletes
 
+In **Pipeline builder**, the **Map** step includes a **Keep deleted rows** toggle (`soft_delete`, defaulting to column `is_deleted`) so you do not have to hand-edit YAML to retain delete markers.
+
 Set `soft_delete` to convert upstream delete events into updates flagged with a
 boolean column:
 
@@ -181,6 +183,8 @@ Outer joins can supply null dimension values. Handle null explicitly in
 expressions; an operation that cannot accept null fails with `TS0450001`.
 
 ## `js`
+
+During authoring and validation, server-side static AST analysis inspects JavaScript transforms to infer output columns and source-key availability without executing user code—supporting local variables, nested property reads, destructuring, object spread, helper functions, and conditionals.
 
 ```yaml
 - id: normalize-order
@@ -390,7 +394,7 @@ current and previous images.
 
 `nest` assembles related streams into documents and keeps them updated as source
 records change. Its aliases can refer to tables from different pipeline sources,
-such as a MySQL root table and a PostgreSQL child table. Set `trackKeyChanges: true` on the root to move a whole document
+such as a MySQL root table and a PostgreSQL child table. When applying or republishing a Nest whose `root.mode` is not `append`, the server writes `trackKeyChanges: true` for any `array` or `rollup` embed that omits the field (set `trackKeyChanges: false` to opt out); `root`, `object`, and `flat` remain explicit opt-in, and `root.mode: append` rejects key-change tracking (`TS0490012`). Set `trackKeyChanges: true` on the root to move a whole document
 when its root key changes. Set it on a child to move embedded data when its array
 key, parent key, or child-pointer key changes. Both forms require the source
 connector to provide a before image.
@@ -496,6 +500,11 @@ materializing the child array):
   Levels whose estimated rollup state exceeds about 1 MB per document trigger
   warning `TS0460003`. Use [`aggregate`](#aggregate) when summaries span large
   or unbounded groups outside one document.
+- Unless `root.mode` is `append`, applying or republishing a Nest writes
+  `trackKeyChanges: true` on `as: rollup` (and `as: array`) embeds when omitted,
+  so a child row that changes parent or array key leaves its old parent's rollup
+  and updates the new parent's rollup (requiring source before-images; set
+  `trackKeyChanges: false` if keys are immutable).
 - Data validation does not check rollup fields.
 
 ### Fallback matching with `orOn`
@@ -621,10 +630,12 @@ across initial snapshots and continuous CDC.
   `aggregateFailedGroups.<step>`, `aggregateInputs.<step>`,
   `aggregateStateWrites.<step>`, and `aggregateOrderConflicts.<step>`.
 
+In **Pipeline builder**, single-stream **Aggregate** steps support visual configuration of grouped and global aggregations plus custom destination table names. Interactive live preview evaluates an ephemeral sample in memory and discards temporary state immediately; preview counts and totals reflect only the sampled rows rather than a full dataset scan.
+
 ### Current limits
 
 - Runs on a single node (`parallelism: 1`).
-- Result Preview is not supported for pipelines containing `aggregate`.
+- Result Preview runs against an ephemeral in-memory sample rather than a full dataset scan.
 - `HAVING`, top-N, window functions, clock helpers (`now()`, `today()`), and
   decimal literal comparisons in `where` or field `filter` are not supported.
 

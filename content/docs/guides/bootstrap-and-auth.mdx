@@ -45,7 +45,7 @@ v0.7 metadata database; prepare a separate installation first.
 
 Before starting:
 
-- **MongoDB connector:** The `ghcr.io/tapstate/tapstate:0.9.0` Docker image and
+- **MongoDB connector:** The `ghcr.io/tapstate/tapstate:0.10.0` Docker image and
   the `tapstate-op` archive bundle the MongoDB connector automatically. For
   custom minimal JAR builds without bundled connectors,
   [stage the MongoDB connector before saving storage](/docs/guides/register-connectors#prepare-the-initial-storage-connector).
@@ -57,9 +57,11 @@ Before starting:
   Configuration and Durable cache require transactions; standalone MongoDB is
   insufficient.
 - Reserve three different databases. The setup form defaults to
-  `tapstate_config`, `tapstate_cache`, and `tapstate_views`. Grant the storage
-  account read/write access, including collection and index operations, on each
-  database. For first-time setup, Durable cache must contain no collections
+  `tapstate_config`, `tapstate_cache`, and `tapstate_views`. Grant each layer's
+  database user `readWrite` access (including `createCollection` and
+  `createIndex`, which tapstate also uses on `Durable cache` for optional
+  source-capability metadata). Both `mongodb://` and `mongodb+srv://` URIs are
+  accepted. For first-time setup, Durable cache must contain no collections
   (including empty ones), and the account must be able to list collections. If
   setup rejects an occupied Cache database, choose a fresh empty cache database
   or inspect the existing deployment; do not wipe another installation's active
@@ -82,7 +84,7 @@ chosen path:
 ```
 
 Keep your normal service port, TLS, and connector seed configuration (in the
-`ghcr.io/tapstate/tapstate:0.9.0` container image, pass the same arguments to
+`ghcr.io/tapstate/tapstate:0.10.0` container image, pass the same arguments to
 `java -jar /opt/tapstate/tapstate.jar`). These are server commands; installing
 the client CLI does not perform this setup.
 
@@ -96,7 +98,7 @@ the client CLI does not perform this setup.
    Configuration, Cache, and Views database names; use **Customize** to change
    them. Use **Advanced settings** for required Configuration or Cache CA
    bundles.
-3. Select **Connect** to test Durable cache and save the settings. The server
+3. Select **Connect** to test Durable cache and save the settings. Preflight runs five latency pings plus a 1,024-byte rolled-back write verification (leaving the empty database intact); if write latency is elevated, confirm the prompt before continuing. Permission failures and credential rejections both surface `TS0210026` with distinct cause guidance, and once running, the cluster checks `Durable cache` RTT every five minutes without generating write load (`cluster.cache-rtt-high`). The server
    validates Configuration during setup as well. Resolve any failure shown in
    the dialog and wait for initialization to finish. First-time cache activation
    completes in the same running process; do not start a second server to
