@@ -5,18 +5,20 @@ ai:
   kind: reference
   id: release-v0_10
   maturity: preview
-  aliases: [tapstate v0.10, tapstate v0.10.0, tapstate release notes]
+  aliases: [tapstate v0.10, tapstate v0.10.2, tapstate v0.10.1, tapstate v0.10.0, tapstate release notes]
 ---
 
-Released December 13, 2026 · Preview v0.10.0
+Released December 2026 · Current preview: v0.10.2
 
 `v0.10` adds **Cloud Hosted MCP** and self-hosted Streamable HTTP `/mcp`, target
-`match_fields` for `upsert` sinks, visual **Aggregate** steps in Pipeline
-Builder, default `trackKeyChanges` on published upsert Nest `array` and
-`rollup` embeds, CDC before-image startup admission checks, completion-verified
-stopping, `Durable cache` profiling, cluster recovery visibility, and built-in
-validation and infrastructure alerts. Use this preview with non-production
-systems and sample data; cluster mode remains opt-in.
+`match_fields` for `upsert` sinks, per-source `start_from` and shared sync
+settings across **Pipeline builder** and **DAG Designer**, visual **Aggregate**
+steps, default `trackKeyChanges` and extra `on` equality predicates for Nest,
+per-node processing timings with historical execution graphs, CDC before-image
+startup admission checks, completion-verified stopping, `Durable cache`
+profiling, cluster recovery visibility, and built-in validation and
+infrastructure alerts. Use this preview with non-production systems and sample
+data; cluster mode remains opt-in.
 
 See [GitHub releases](https://github.com/tapstate/tapstate/releases) for
 native CLI archives, individual `.sha256` files, `checksums.txt`, and
@@ -25,7 +27,7 @@ native CLI archives, individual `.sha256` files, `checksums.txt`, and
 ## Before upgrading
 
 **tapstate Cloud** updates automatically. Self-hosted `v0.9` three-layer
-installations upgrade in place (with matching `v0.10.0` CLI, server, and web
+installations upgrade in place (with matching `v0.10.2` CLI, server, and web
 versions), while `v0.7` single-store deployments still require a separate
 three-layer installation. Review [Upgrade to v0.10](/docs/guides/upgrade-to-v0-10)
 before upgrading for backups, `Durable cache` privileges, Nest
@@ -49,14 +51,29 @@ migrations.
   on key updates (and build unique indexes when enabled); non-unique scalar keys
   remain selectable with an advisory warning and upsert-after behavior. See
   [View and serve](/docs/reference/view-and-serve).
-- **Default Nest key tracking and Pipeline Builder updates:** Publishing or
-  republishing an `upsert` Nest now defaults omitted `trackKeyChanges` to `true`
-  on `array` and `rollup` embeds (`false` opts out), and Nest targets using
-  unique `match_fields` preserve document identity across key moves. Pipeline
-  Builder adds visual single-stream **Aggregate** steps with sampled preview,
-  Map **Keep deleted rows**, Wizard **Snapshot only**, and destination
-  match-field controls. See
-  [Nest structural key changes](/docs/guides/nest-structural-key-changes) and
+- **Per-source `start_from` and unified sync settings:** Pipelines accept
+  `source[].start_from` (`earliest`, `latest`, or an ISO-8601 instant with an
+  explicit offset) to override `settings.start_from` per source binding
+  (`as ?? id`), with offline format and read-mode checks. **Pipeline builder**
+  and **DAG Designer** now share one **Pipeline settings** drawer for
+  `read_mode` and incremental start positions, with one-click fill from the
+  last target-confirmed incremental event watermark (`lastIncrementalEvent`)
+  after a state-clearing stop. See [Pipeline reference](/docs/reference/pipeline)
+  and [Build a pipeline](/docs/guides/build-a-pipeline).
+- **Nest defaults, extra `on` predicates, and Pipeline Builder updates:**
+  Publishing or republishing an `upsert` Nest defaults omitted `trackKeyChanges`
+  to `true` on `array` and `rollup` embeds (`false` opts out), and Nest targets
+  using unique `match_fields` preserve document identity across key moves.
+  Nest `embed.on` now accepts extra column-equality predicates alongside a
+  complete parent or child key (evaluated dynamically at render and rollup time
+  with SQL null semantics), and Nest topology key errors are checked during
+  `apply`, preview, and publish. **Pipeline builder** adds visual single-stream
+  **Aggregate** steps with sampled preview, Map **Keep deleted rows**,
+  destination match-field controls, and **Tapstate AI** upgrades including
+  streamed reasoning progress, multi-turn refinement of unapplied proposals,
+  and localized path-level validation diagnostics. See
+  [Nest structural key changes](/docs/guides/nest-structural-key-changes),
+  [Transforms reference](/docs/reference/transforms), and
   [Build a pipeline](/docs/guides/build-a-pipeline).
 - **Schema shorthand and AST `js` analysis:** Both streaming transform `from`
   and `serve.from` accept either a single stage name or a list in `tapstate/v1`.
@@ -73,9 +90,11 @@ migrations.
   confirmed). See [Apply and run](/docs/guides/apply-and-run).
 - **Completion-verified Stop and direct completed deletion:** Stopping an active
   pipeline waits for execution and capture teardown before settling to `STOPPED`
-  (default on fresh `v0.10.0` `CONFIG` v5 installs; opt-in on upgraded stores
-  via `migrate --enable-stop-completion`). Snapshot-only pipelines in
-  `COMPLETED` state can be deleted directly without stopping first.
+  (default on fresh `v0.10` `CONFIG` v5 installs; opt-in on upgraded stores
+  via `migrate --enable-stop-completion`), with hardened clearing-stop recovery
+  (`TS0480004`).
+  Snapshot-only pipelines in `COMPLETED` state can be deleted directly without
+  stopping first.
 - **Storage URI flexibility and `Durable cache` profiling:** Self-hosted and
   Cloud BYOC setups accept both `mongodb://` and `mongodb+srv://` URIs, test
   `Durable cache` write latency and permissions during setup (`TS0210026`), and
@@ -95,17 +114,27 @@ migrations.
   `validation.failed`, `cluster.engine-unavailable`, and
   `cluster.cache-rtt-high` rules plus opt-in `validation.succeeded` event
   notifications. See [Alerts and notifications](/docs/manage/alerts).
+- **Per-node timings, historical topology, and Views workspace:** Adds
+  `GET /api/pipelines/{id}/metrics/node-history` returning 1-minute per-node
+  processing, queue, backpressure, and acknowledgement timings alongside
+  retained logical execution graphs for 15 days. `GET /api/pipelines/{id}/status`
+  exposes `lastIncrementalEvent` (`at` and `bySource`), the **Views** workspace
+  adds search and status filters with **Overview**, **Documents**, and
+  **Schema** tabs, and web error panels show copyable `TS...` diagnostic codes.
+  See [Observe a pipeline](/docs/guides/observe-a-pipeline) and
+  [REST API](/docs/reference/rest-api#per-node-timings-and-historical-topology).
 - **Short-run metrics and snapshot consistency:** Short initial loads record
   baseline and confirmed output counts cleanly, pause/resume preserves
   cumulative counters, and `GET /api/pipelines/{id}/snapshot?view=current`
   separates active clearing passes from the last published snapshot. See
   [Observe a pipeline](/docs/guides/observe-a-pipeline).
-- **REST API and CLI `0.10.0`:** Adds `POST /api/sources/{id}:discover-schema`
-  and `POST /api/pipelines/{id}/draft:node-models`. CLI `0.10.0` adds `unwind`
-  to `tapstate add`, clean `Ctrl+C` cancellation while `status --watch`,
-  `logs --follow`, or `tail` WebSocket streams are opening, `?view=current` in
-  `tapstate snapshot`, and `tapstate connectors` hints on unrecognized
-  connectors. See [REST API](/docs/reference/rest-api) and
+- **REST API and CLI updates:** Adds `POST /api/sources/{id}:discover-schema`
+  and `POST /api/pipelines/{id}/draft:node-models`, plus (`0.10.2`) top-level
+  draft `settings` (`readMode`, `startFrom`, `sourceStartFrom`). The `v0.10`
+  CLI adds `unwind` to `tapstate add`, clean `Ctrl+C` cancellation while
+  `status --watch`, `logs --follow`, or `tail` WebSocket streams are opening,
+  `?view=current` in `tapstate snapshot`, and `tapstate connectors` hints on
+  unrecognized connectors. See [REST API](/docs/reference/rest-api) and
   [CLI reference](/docs/reference/cli).
 
 ## Known limits and issues
@@ -122,6 +151,11 @@ This release remains an evaluation preview.
   under prior keys. Key-tracked Nest `array` and `rollup` embeds require full
   source before-images (such as PostgreSQL `REPLICA IDENTITY FULL`) unless
   `trackKeyChanges: false` is set.
+- **Validation and watermark boundaries.** 1:1 Data Validation does not check
+  `nest` pipelines (including embeds with extra `on` equality predicates,
+  `nest.extraJoinPredicate`). `lastIncrementalEvent` is an advisory `Durable
+  cache` watermark for `cdc_only` start selection, not a recovery checkpoint;
+  use `/api/pipelines/{id}/position` for exact resume tokens.
 - **Verify target data on non-production systems.** Validate actual target rows
   and incremental changes on dedicated test databases rather than relying on
   connection tests, preview samples, or pipeline status alone.
@@ -139,7 +173,7 @@ This release remains an evaluation preview.
 - [Install the CLI](/docs/overview/install) for the TUI workbench, scripts, and
   MCP integrations.
 - Download binaries and checksums from the
-  [v0.10.0 release assets](https://github.com/tapstate/tapstate/releases/tag/v0.10.0).
+  [v0.10.2 release assets](https://github.com/tapstate/tapstate/releases/tag/v0.10.2).
 - Review the
-  [complete changelog](https://github.com/tapstate/tapstate/compare/v0.9.0...v0.10.0)
+  [complete changelog](https://github.com/tapstate/tapstate/compare/v0.9.0...v0.10.2)
   for the commit and PR history.

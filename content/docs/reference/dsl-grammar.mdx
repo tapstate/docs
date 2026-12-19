@@ -52,7 +52,7 @@ The transform reference covers all eight transform types, including
 [Aggregate](/docs/reference/transforms#aggregate), and
 [soft deletes in `map`](/docs/reference/transforms#soft-deletes). Inline and
 reusable Views also support [write and full-load policies](/docs/reference/view-and-serve#view-write-and-full-load-policies),
-and pipeline source entries accept pipeline-owned `nodeConfig` overrides. Use
+and pipeline source entries accept pipeline-owned `start_from` and `nodeConfig` overrides. Use
 the schema version that matches your server.
 
 ## Minimal runnable shape
@@ -148,12 +148,15 @@ Offline validation checks:
 
 1. YAML and Schema structure;
 2. cross-file ID and reference closure;
-3. rules exposed by the bundled connector catalog.
+3. `start_from` syntax (requiring `earliest`, `latest`, or an ISO-8601 instant with an explicit offset) and read-mode compatibility between pipeline settings and each source;
+4. rules exposed by the bundled connector catalog.
 
 Validation does **not** connect to external databases, verify credentials or
-network access, install connector artifacts, or confirm runtime feature
-availability on the target server. Unknown connector-specific config keys can
-pass offline validation, so test the connection before running a pipeline.
+network access, confirm whether a `start_from` instant still falls within source
+log or replay-store retention, install connector artifacts, or confirm runtime
+feature availability on the target server. Unknown connector-specific config
+keys can pass offline validation, so test the connection before running a
+pipeline.
 
 ## Quote regular-expression table selectors
 

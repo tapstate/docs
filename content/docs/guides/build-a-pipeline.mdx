@@ -126,7 +126,7 @@ AI** tab (see [Build with AI](#build-with-ai)).
 
 [![Pipeline builder workspace showing Input Table, Add Related Table, Transform, MongoDB Atlas destination, and Tapstate AI panel](/images/cloud/pipeline-builder-canvas.png)](/images/cloud/pipeline-builder-canvas.png)
 
-Configure the four stages in order, or skip stages 2 and 3 for direct 1:1 table
+Follow the steps below in order, or skip steps 2 and 3 for direct 1:1 table
 replication:
 
 1. **Select Input Table (required).** Under **Or choose a source and table
@@ -148,8 +148,11 @@ replication:
    | **Array `[]`** | `1:N` | Embeds matching child rows as a JSON array (`[]` when empty); requires a child primary key | Embed `cloud_order_items` where `order_id = cloud_orders.id` into `items` |
    | **Flatten** | `1:1` or `1:0..1` | Merges related fields directly onto the root document | Promote customer fields onto the order root |
 
-   Child rows match the parent through the join condition (including ordered
-   fallback alternatives and child row keys when configured). Publishing an
+   Child rows match the parent through the join condition (including extra
+   column-equality filters alongside a complete parent or child key, ordered
+   fallback alternatives, and child row keys when configured). Missing join or
+   child-row keys appear inline on the relation card and in **Result Preview**
+   with a link to jump directly to the incomplete card. Publishing an
    `upsert` pipeline enables key-change tracking (`trackKeyChanges`) by default
    on `array` and `rollup` embeds, which requires source CDC before-images
    unless you set `trackKeyChanges: false`; see
@@ -177,6 +180,17 @@ replication:
      advisory warning before publishing (see
      [Target match fields](/docs/reference/view-and-serve#target-match-fields)).
    - `append`: insert-only delivery without key-based updates or deletes.
+
+5. **Review sync settings (optional).** Open **Pipeline settings** from the
+   toolbar (shared by **Pipeline builder** and **DAG Designer**) to choose a
+   sync mode (`snapshot_and_cdc`, `snapshot_only`, or `cdc_only`). When
+   `cdc_only` is selected with one or more incremental sources, configure a
+   unified or per-source start position (`earliest`, `latest`, or an ISO-8601
+   timestamp with an explicit offset). After a state-clearing stop, the drawer
+   offers one-click fill from the last target-confirmed incremental event time
+   (`lastIncrementalEvent`) when available. Settings are read-only while a
+   pipeline is running, and resuming a stopped run with retained state uses its
+   saved checkpoint instead of `start_from` until state is cleared.
 
 The builder saves edits automatically. Wait for **Draft saved** (or **Auto-Saved**
 in **DAG Designer**) before leaving; a saved draft has not been published or
@@ -227,9 +241,12 @@ Check both the initial documents and live changes.
 1. Confirm **Monitoring** shows initial load complete (**Sync healthy** with no
    unexpected `nestDeadLettered` errors under **All metrics**) and **Logs** has
    no unresolved failures.
-2. Open **Views** directly from the pipeline sidebar (or navigate to **Views** >
-   your output collection > **Documents**), or open the physical collection
-   shown under **Stored in** directly in MongoDB or Atlas.
+2. Open **Views** directly from the pipeline sidebar (the **Views** list
+   supports search and **Running**, **Loading**, **Inactive**, and
+   **Attention** status filters; each View detail page provides **Overview**,
+   **Documents**, and
+   **Schema** tabs), or open the physical collection shown under **Stored in**
+   directly in MongoDB or Atlas.
 3. For direct 1:1 source-to-destination pipelines without transforms or related
    tables, run automated comparisons in
    [Data validation](/docs/guides/validate-pipeline-data).
@@ -300,9 +317,14 @@ applying changes.
 <Tabs items={["Cloud", "Self-hosted"]} groupId="deployment" persist label="Deployment">
 <Tab value="Cloud">
 
-Provider settings are scoped to your Cluster. If a managed provider is enabled
-on your Cluster, workspace AI managers can switch between it and an
-OpenAI-compatible API key in the **Tapstate AI** settings.
+Provider settings are scoped to your Cluster. When tapstate-managed AI is
+enabled on a Cloud deployment, workspaces without a saved BYOK provider use it
+by default without configuring an API key first, while existing saved BYOK
+providers remain active until switched. Authorized workspace AI managers can
+switch between the managed route and a saved OpenAI-compatible BYOK key in
+**Tapstate AI** settings without re-entering the saved key. A failed or
+interrupted request never automatically falls back or transfers prompts to a
+different provider.
 
 </Tab>
 <Tab value="Self-hosted">
@@ -323,8 +345,9 @@ are never returned to the browser.
   first to edit its draft in **Build**.
 </Aside>
 
-1. **Connect an AI provider:** In **Pipeline builder**, open the **Tapstate AI**
-   tab and select **Add API key**.
+1. **Connect an AI provider (BYOK or self-hosted):** Skip this step on Cloud
+   workspaces already using tapstate-managed AI. Otherwise, in **Pipeline
+   builder**, open the **Tapstate AI** tab and select **Add API key**.
    - Enter your **API key** and OpenAI-compatible **API base URL** (replace the
      prefilled default endpoint if you use another compatible provider, for
      example `https://ai.example.com/v1`).
@@ -338,18 +361,29 @@ are never returned to the browser.
 
    [![Configure AI provider modal showing API key, API base URL, API protocol selector with Chat Completions and Responses API, and model search](/images/cloud/configure-ai-provider.png)](/images/cloud/configure-ai-provider.png)
 
-2. **Prompt inside the builder:** Use **Describe the pipeline you want to
-   build** on **Select Input Table**, select `✨` on **Add Related Table** or
-   **Transform**, or chat directly in the **Tapstate AI** tab. On workspaces
-   with more than three MySQL/PostgreSQL sources or 40 tables, select the
-   source and root table first so context stays focused. Example prompt:
+2. **Prompt and refine inside the builder:** Use **Describe the pipeline you
+   want to build** on **Select Input Table**, select `✨` on **Add Related
+   Table** or **Transform**, or chat directly in the **Tapstate AI** tab. On
+   workspaces with more than three MySQL/PostgreSQL sources or 40 tables (or
+   very large table schemas), select the source and root table first so context
+   stays within request limits. Example prompt:
 
    > Build one document per cloud_orders row. Embed matching cloud_order_items
    > as an items array using order_id = cloud_orders.id. Keep each item's id and
    > quantity. Ask me if a required key or relationship is missing.
 
-3. **Review and apply:** Inspect the proposed diff in **Tapstate AI**, apply
-   it when satisfied, and check **Result Preview** before publishing.
+   As the model responds, **Tapstate AI** streams live reasoning progress before
+   the answer or proposal appears. You can continue refining an unapplied
+   proposal across multiple turns (for example, adding nested or sibling related
+   tables and transforms) before applying it.
+
+3. **Review, recover, and apply:** Inspect the proposed diff in **Tapstate AI**
+   without leaving the conversation. If a follow-up proposal fails validation
+   (`TS0250005`) or hits the model output limit (`TS0210011`), the panel
+   preserves your previous valid proposal and shows localized path-level
+   diagnostics with recovery options (**Ask AI to fix**, edit, or restore the
+   previous proposal). Apply the proposal when satisfied and check **Result
+   Preview** before publishing.
 
 ### Build with DAG Designer
 
@@ -373,11 +407,13 @@ mapping multiple tables in one canvas.
   - **JavaScript:** Run custom JavaScript logic to reshape or enrich records.
   To configure `nest` rollup fields, author the pipeline in YAML (see
   [Transform reference](/docs/reference/transforms)).
-- **Destination settings:** Select the destination node and configure
-  **Destination** (your default `atlas-store` destination in Cloud, or
-  `Views · tapstate_views` in self-hosted setups as shown above), **Table
-  mapping**, **Write mode** (`Upsert` or `Append`), and **On full load**
-  (`Keep existing rows (default)`) in the **Settings** drawer.
+- **Pipeline and destination settings:** Open **Pipeline settings** from the
+  top toolbar to configure `read_mode` (`snapshot_and_cdc`, `snapshot_only`, or
+  `cdc_only`) and unified or per-source incremental `start_from`. Select the
+  destination node to configure **Destination** (your default `atlas-store`
+  destination in Cloud, or `Views · tapstate_views` in self-hosted setups as
+  shown above), **Table mapping**, **Write mode** (`Upsert` or `Append`), and
+  **On full load** (`Keep existing rows (default)`) in the **Settings** drawer.
 - **Save and run:** Wait for **Auto-Saved**, select **Start**, and follow
   [Publish and start](#4-publish-and-start) and
   [Check the result](#5-check-the-result) (**Tapstate AI** is not available in

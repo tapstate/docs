@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const cliReleaseVersion = '0.10.0';
+const cliReleaseVersion = '0.10.2';
 const cliReleaseTag = `v${cliReleaseVersion}`;
 const minorReleaseSeries = 'v0.10';
 const productDir = process.env.TAPSTATE_PRODUCT_DIR;

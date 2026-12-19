@@ -19,6 +19,7 @@ Web inspection, see [Observe a pipeline](/docs/guides/observe-a-pipeline).
 | Metrics | What numeric run statistics and per-table positions are available? | Latest store-backed observation |
 | Snapshot | What per-table initial-load progress is available? | Latest store-backed observation |
 | History | How did output rates and selected-table lag change? | Retained samples, 15 days by default |
+| Node history | Where did each node spend processing, queue, or sink time, and what graph ran? | Sealed 1-minute buckets and execution graphs in `Durable cache`, 15 days |
 | Explanation | What does the latest observation say about a failure or lack of progress? | Interpretation of current evidence |
 | Logs | What did this process recently report for the pipeline? | Bounded node-local log tail |
 
@@ -250,6 +251,28 @@ See [History parameters](/docs/reference/rest-api#pipeline-history) for limits,
 resolutions, and error handling, or use
 [`pipeline_metrics_history`](/docs/reference/mcp#pipeline-history-and-explanations)
 from an AI agent.
+
+### Read per-node timings and historical topology
+
+To isolate whether slowness comes from source reads, transform/join/nest work,
+or sink queuing and target acknowledgement, query
+`GET /api/pipelines/{id}/metrics/node-history` with `from` and `to` (at most 15
+days) and optional `execution` (`<jobId>/<executionId>`) or repeated `node`
+filters (up to 32 nodes):
+
+- `executions` preserves the logical `nodes` and `edges` each historical run
+  executed alongside its definition revision, even after later pipeline edits.
+- Each `points` entry covers one sealed 1-minute (`PT1M`) window with
+  `counts` (`attemptedInputs`, `successfulInputs`, `outputRecords`,
+  `confirmedRecords`, `confirmedBatches`) and `timings` (`PROCESSING`, `QUEUE`,
+  `BACKPRESSURE`, `ACKNOWLEDGEMENT`, `SUBMISSION`, reported as `count`,
+  `sumNanos`, and histogram `distribution`).
+- Treat an absent or `null` count as not measured rather than zero, and compare
+  `collectors` against `expectedCollectors` before treating a minute's totals
+  as full cluster coverage.
+
+See [Per-node timings and historical topology](/docs/reference/rest-api#per-node-timings-and-historical-topology)
+for the complete query and response schema.
 
 ## Export metrics
 

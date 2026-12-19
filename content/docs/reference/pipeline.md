@@ -61,18 +61,20 @@ settings (`SourceRef.Spec`):
 ```yaml
 source:
   - id: orders
+    as: main_orders
     srs: true
+    start_from: 2026-12-14T21:30:15+08:00
     nodeConfig:
       preImage: true
-    as: main_orders
 ```
 
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | Yes | ID of the `source` resource this pipeline reads from. |
+| `as` | No | Pipeline-local input alias used in `from` references and per-source settings bindings (`as ?? id`). |
 | `srs` | No | Whether this pipeline reads the source through the shared replay store. Materialized on apply when omitted. |
+| `start_from` | No | Per-source incremental start position (`earliest`, `latest`, or an ISO-8601 instant with an explicit offset). Overrides `settings.start_from` for this source binding and stays explicit in canonical YAML. |
 | `nodeConfig` | No | Connector node parameters owned by this pipeline. Omitted keys stay unset and fall back to the connector's native defaults. |
-| `as` | No | Pipeline-local input alias used in `from` references. |
 
 > **Node settings and `preImage`:** New and rebuilt captures do not inherit
 > general connector node parameters from `source.config`. Configure per-pipeline
@@ -169,7 +171,7 @@ does not replace the view, and a view does not make external delivery implicit.
 | Field | Accepted value | Default |
 |---|---|---|
 | `read_mode` | `snapshot_and_cdc`, `cdc_only`, `snapshot_only` | `snapshot_and_cdc` |
-| `start_from` | `earliest`, `latest`, or an ISO-8601 timestamp | `latest` |
+| `start_from` | `earliest`, `latest`, or an ISO-8601 instant with an explicit offset | `latest` |
 | `error_policy` | `fail`, `skip`, `dead_letter` | `fail` |
 | `schedule` | cron-style string; bounded reads only | — |
 
@@ -179,8 +181,26 @@ does not replace the view, and a view does not make external delivery implicit.
 - `cdc_only` skips the initial snapshot;
 - `snapshot_only` reads the selected rows once without continuing with CDC.
 
-`start_from` applies to the incremental tail. A value accepted by offline
-validation still needs runtime and connector verification.
+Incremental start positions resolve in order: `source[].start_from`, then
+`settings.start_from`, then `latest`. Per-source overrides bind by `as` when
+present or `id` otherwise, so two aliases over the same Source can declare
+different start positions.
+
+Both `settings.start_from` and `source[].start_from` accept only `earliest`,
+`latest`, or an ISO-8601 instant with an explicit UTC or numeric time-zone
+offset (such as `2026-12-14T21:30:15Z` or `2026-12-14T21:30:15+08:00`). Offline
+validation rejects bare local timestamps without an offset, raw database
+binlog/LSN or broker offset strings, any `start_from` under
+`read_mode: snapshot_only`, and any `source[].start_from` on a bounded
+`mode: snapshot` source (`MODE_MISMATCH`). Under `snapshot_and_cdc`, the
+snapshot cutover governs CDC handoff; under `cdc_only`, `start_from` applies on
+a fresh or state-cleared run, while resuming a stopped run with retained state
+continues from its saved checkpoint. When reading through the shared replay
+store (`srs: true`), runtime startup and reader positioning reject timestamps
+outside the retained buffer window. On direct source reads (`srs: false`),
+timestamp lookup is delegated to the connector without a tapstate retention
+check, so an expired timestamp may fail or start from the oldest retained log
+position depending on the connector.
 
 The legacy `settings.parallelism` and `settings.batch_size` fields still parse,
 but have no runtime effect. Server-side planning reports

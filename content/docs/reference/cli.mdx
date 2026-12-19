@@ -56,8 +56,8 @@ same session to read the server's current self-description:
 
 ```console
 tapstate(127.0.0.1:8080)> version
-cli    0.10.0
-server 0.10.0 (127.0.0.1:8080)
+cli    0.10.2
+server 0.10.2 (127.0.0.1:8080)
 dsl    tapstate/v1
 data   5
 ```
@@ -489,7 +489,7 @@ interrupted, inspect `test-result` or `schema` before rerunning the operation.
 |---|---|
 | `start <pipeline-id> [--decide <check>=<action>] [-y] [--checks-only] [-o text\|json\|yaml]` | Evaluate start checks, then request a start when allowed. |
 | `stop <pipeline-id> [--keep-state] [-y]` | Stop a pipeline. Clears checkpoint state by default; pass `--keep-state` to preserve it. |
-| `restart <pipeline-id> [--rerun] [--decide <check>=<action>] [-y]` | Restart a pipeline from its last checkpoint, or rerun from the beginning with `--rerun`. |
+| `restart <pipeline-id> [--rerun] [--decide <check>=<action>] [-y]` | Restart a pipeline from its last checkpoint, or clear saved position and operator state and start fresh with `--rerun`. |
 | `pause <pipeline-id>` | Pause a running pipeline. |
 | `resume <pipeline-id>` | Resume a paused pipeline. |
 | `position <pipeline-id> [-f <file>]` | Read or update checkpoint resume positions for a stopped pipeline. |

@@ -103,6 +103,12 @@ have measured zero rates once adjacent samples establish that nothing was
 delivered. Samples are recorded every 60 seconds and retained for 15 days by
 default.
 
+For per-node bottleneck diagnosis across pipeline edits and restarts,
+`GET /api/pipelines/{id}/metrics/node-history` retains 1-minute processing,
+queue, backpressure, and acknowledgement timings together with each run's
+logical execution graph (`nodes` and `edges`) for 15 days; see
+[Per-node timings and historical topology](/docs/reference/rest-api#per-node-timings-and-historical-topology).
+
 ### Inspect supporting details
 
 Expand **Diagnosis details** for the evidence, **What this cannot establish**,

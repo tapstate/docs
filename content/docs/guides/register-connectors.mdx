@@ -28,7 +28,7 @@ connector-specific keys or unresolved environment variables.
 Whether you need to install or register a connector depends on how the server is deployed:
 
 - **Cloud Clusters:** stage the standard connector set automatically. Separately registered connectors such as `db2i` are outside the default Cloud set.
-- **Self-hosted Docker image (`ghcr.io/tapstate/tapstate:0.10.0`):** bundles `mongodb`, `mongodb-atlas`, `mysql`, `postgres`, `oracle`, `sqlserver`, and `aws-rds-mysql` out of the box. Install additional supported connectors (such as `db2`, `db2i`, or `mysql-pxc`) or upgrade versions through **Connector center**, `TAPSTATE_CONNECTORS_SEED_DIR`, or `tapstate register`.
+- **Self-hosted Docker image (`ghcr.io/tapstate/tapstate:0.10.2`):** bundles `mongodb`, `mongodb-atlas`, `mysql`, `postgres`, `oracle`, `sqlserver`, and `aws-rds-mysql` out of the box. Install additional supported connectors (such as `db2`, `db2i`, or `mysql-pxc`) or upgrade versions through **Connector center**, `TAPSTATE_CONNECTORS_SEED_DIR`, or `tapstate register`.
 - **On-premises server archive (`tapstate-op`):** bundles `mongodb` and `mongodb-atlas` by default (plus any connectors selected when building the archive). Add extra connectors via **Connector center**, the work directory's `connectors/` folder, or `tapstate register`.
 - **Local quickstart:** uses the connectors bundled in the server image automatically; no manual registration is required for MySQL, PostgreSQL, or MongoDB.
 - **Minimal JAR deployments without bundled connectors:** [seed the MongoDB connector](#prepare-the-initial-storage-connector) in `TAPSTATE_CONNECTORS_SEED_DIR` before initializing storage, then install remaining source connectors after sign-in.

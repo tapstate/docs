@@ -408,10 +408,25 @@ Each `embed` block attaches an auxiliary stream to the document:
   primary key. If the stream has no primary key and no unique index, `nest`
   rejects it with `TS0490007`; if it has multiple candidate unique indexes,
   `nest` rejects it with `TS0490008`.
-- **Relationship direction (`on`)**: `nest` infers join direction from the `on`
-  mapping by checking which side matches the stream's row identity. When the
-  parent record holds a foreign key pointing to the child's identity key, it
-  forms a *pointed-at* relationship (parent points to a shared child row).
+- **Relationship direction and extra equality predicates (`on`)**: `nest`
+  infers join direction from `on` by checking which side covers its resolved
+  identity key: when `on` covers the parent's key (taking precedence if both
+  sides match), it gathers child rows under the parent; when `on` covers the
+  child's key instead, it forms a *pointed-at* lookup (parent points to a shared
+  child row). If `on` covers neither key when keys are known, validation rejects
+  the pipeline with `TS0490002`.
+  - Without `orOn`, `on` may include extra column-equality pairs alongside a
+    complete parent or child key (for example, matching a child `specialty`
+    column to a parent `last_specialty` column in addition to the parent key).
+    `nest` uses the identity key for routing or lookup and evaluates the extra
+    pairs dynamically as equality filters (`child.col == parent.col`) whenever
+    the document or rollup renders, using SQL null semantics (`null` never
+    matches `null`).
+  - In gathering embeds, all child rows for that parent key remain in state (and
+    count toward fanout limits), so updating the parent's filter column switches
+    matching children and recomputes rollups immediately without re-reading the
+    source. In pointed-at embeds, an unmatched extra predicate behaves like an
+    absent reference.
 - **Pointed-at row lifecycle**:
   - **Shared storage**: A row referenced by multiple parent documents is stored
     once in state and shared across them.
@@ -507,6 +522,28 @@ materializing the child array):
   `trackKeyChanges: false` if keys are immutable).
 - Data validation does not check rollup fields.
 
+#### Exclude MySQL zero datetimes from a rollup field
+
+When a MySQL source delivers `0000-00-00 00:00:00` as text and you want to omit
+it from one temporal rollup without dropping the row from sibling counts or
+sums, scope `filter` to that field:
+
+```yaml
+rollup:
+  bet_count: { count: true }
+  total_amount: { sum: $amount }
+  last_game:
+    last: { value: $game, by: $placed_at }
+    filter: "=has(after.placed_at) && dyn(after.placed_at) != '0000-00-00 00:00:00'"
+```
+
+Rows excluded by this predicate still contribute to `bet_count` and
+`total_amount`, emit no zero-date warning for `last_game`, and become eligible
+if a later update supplies a valid datetime. Existing target documents keep
+their previous values until re-rendered or rebuilt; if a pipeline failed before
+the rule change, apply the updated definition and follow
+[Start a fresh run after a failure](/docs/guides/apply-and-run#start-a-fresh-run-after-a-failure).
+
 ### Fallback matching with `orOn`
 
 A pointed-at (many-to-one) embed can declare `orOn` as an ordered list of
@@ -552,9 +589,14 @@ position and can reread the source after restart.
 
 ### Nest diagnostics
 
-The engine validates nest topologies and enforces bounds at runtime:
+The server checks Nest topology and key rules (`TS0490001`–`TS0490009`,
+`TS0490012`, `TS0490028`, `TS0490029`) during `apply`, `draft:preview`, and
+`draft:publish` when schemas are discovered, and the engine enforces runtime
+bounds during execution:
 
 - `TS0460003`: Estimated rollup state exceeds the per-document sizing budget. Narrow the level upstream or use `aggregate`.
+- `TS0490001`: Sibling gathering embeds under the same parent target different parent keys.
+- `TS0490002`: An embed's `on` mapping covers neither the parent's identity key nor the child's identity key.
 - `TS0490005`: A flat embed contributes a field name already occupied by the parent or another embed.
 - `TS0490007`: An embed declares no `key` and its stream has no primary key or unique index.
 - `TS0490008`: An embed declares no `key`, and the source table has no primary key but multiple candidate unique indexes. Provide `key: [...]` explicitly.

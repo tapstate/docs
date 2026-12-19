@@ -85,6 +85,7 @@ for the current runtime boundary.
 | `SourceRef.Spec.srs` | boolean | no | — | — | Whether this pipeline reads that source through the shared replay store. Materialized on apply when omitted. |
 | `SourceRef.Spec.nodeConfig` | object | no | — | — | Saved connector node parameters for this Pipeline. Omitted values stay unset in the Pipeline configuration. |
 | `SourceRef.Spec.as` | string | no | — | — | Pipeline-local input name used in from references. |
+| `SourceRef.Spec.start_from` | string | no | — | — | Where this pipeline starts consuming this source's incremental tail: earliest, latest, or an ISO-8601 instant with an explicit offset. Overrides settings.start_from when set. |
 | `TableRef.Spec.name` | string | yes | — | — | Literal name of the table to select from the source. |
 | `TableRef.Spec.filter` | string | no | — | — | CEL row expression that filters which rows of the table are included. |
 | `TableRef.Spec.pk` | array<string> | no | — | — | Primary-key override accepted by the grammar. The current runtime does not execute this field; an upsert still requires a primary key in the discovered source schema. |

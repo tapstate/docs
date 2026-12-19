@@ -45,7 +45,7 @@ v0.7 metadata database; prepare a separate installation first.
 
 Before starting:
 
-- **MongoDB connector:** The `ghcr.io/tapstate/tapstate:0.10.0` Docker image and
+- **MongoDB connector:** The `ghcr.io/tapstate/tapstate:0.10.2` Docker image and
   the `tapstate-op` archive bundle the MongoDB connector automatically. For
   custom minimal JAR builds without bundled connectors,
   [stage the MongoDB connector before saving storage](/docs/guides/register-connectors#prepare-the-initial-storage-connector).
@@ -84,7 +84,7 @@ chosen path:
 ```
 
 Keep your normal service port, TLS, and connector seed configuration (in the
-`ghcr.io/tapstate/tapstate:0.10.0` container image, pass the same arguments to
+`ghcr.io/tapstate/tapstate:0.10.2` container image, pass the same arguments to
 `java -jar /opt/tapstate/tapstate.jar`). These are server commands; installing
 the client CLI does not perform this setup.
 

@@ -180,11 +180,11 @@ All tool identifiers convert `.` and `-` in canonical operation IDs to `_` (for 
 | `pipeline_list` | Page through applied Pipelines with Source summaries and live status. | Yes | Yes | Yes |
 | `pipeline_get` | Read one applied Pipeline's `contentHash`, Source summaries, and lifecycle state. | — | — | Yes |
 | `pipeline_draft_list` | List editable Pipeline authoring drafts with revisions and publication status. | — | — | Yes |
-| `pipeline_draft_get` | Read one Pipeline draft's revision, mode, graph or wizard definition. | — | — | Yes |
+| `pipeline_draft_get` | Read one Pipeline draft's revision, mode, top-level sync `settings` (`readMode`, `startFrom`, `sourceStartFrom`), and graph or wizard definition. | — | — | Yes |
 | `pipeline_draft_preview` | Compile and validate a saved Pipeline draft revision into `tapstate/v1` DSL. | — | — | Yes |
 | `pipeline_preview` | Run a bounded read-only data preview (`pipelineId` is required, with optional unsaved YAML `drafts`) with zero target writes. | Yes | Yes | Yes |
 | `pipeline_start_checks` | Preview start checks (`PASS`, `WARN`, `CONFIRM`, `BLOCK`) and candidate actions without starting. | Yes | Yes | Yes |
-| `pipeline_status` | Read a Pipeline's current lifecycle state. | Yes | Yes | Yes |
+| `pipeline_status` | Read a Pipeline's current lifecycle state and optional `lastIncrementalEvent` watermark. | Yes | Yes | Yes |
 | `pipeline_metrics` | Read the latest bounded metrics snapshot for a Pipeline. | Yes | Yes | Yes |
 | `pipeline_snapshot` | Read per-table initial load and snapshot progress. | Yes | Yes | Yes |
 | `pipeline_logs` | Read bounded, secret-redacted log lines for a Pipeline. | Yes | Yes | Yes |
@@ -218,8 +218,8 @@ Write tools require `workload:read workload:write` (Cloud OAuth—`workload:read
 | `connection_discover_schema` | Run schema discovery against an inline connection payload and persist the result. | Yes | Yes | — |
 | `artifact_apply` | Apply `tapstate/v1` YAML (`resolveStored: true` optional for saved Sources). | Yes | Yes | — |
 | `artifact_delete` | Permanently remove an applied resource matching `expectedContentHash` (refused while referenced or not stopped). | Yes | Yes | — |
-| `pipeline_draft_create` | Create an editable Pipeline Draft (DAG or Wizard) without publishing or starting. | — | — | Yes |
-| `pipeline_draft_replace` | Update an editable Draft using `expectedRevision`. | — | — | Yes |
+| `pipeline_draft_create` | Create an editable Pipeline Draft (DAG or Wizard, with optional top-level `settings`) without publishing or starting. | — | — | Yes |
+| `pipeline_draft_replace` | Update an editable Draft (including top-level `settings`) using `expectedRevision`. | — | — | Yes |
 | `pipeline_draft_publish` | Atomically publish a reviewed Draft revision as a stopped Pipeline (never starts execution). | — | — | Yes |
 | `pipeline_draft_delete` | Permanently discard a Draft matching `expectedRevision` (leaves any published Pipeline intact). | Yes | Yes | Yes |
 | `pipeline_start` | Set desired state to running after running start checks; relay any `CONFIRM` findings in `startChecks` to the operator and pass `decisions` + `expectedContentHash`. | Yes | Yes | Yes |

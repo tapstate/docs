@@ -203,6 +203,22 @@ Do not start directly from `FAILED`. Keeping state does not repair an invalid
 recovery position; investigate recovery diagnostics before retrying or clearing
 progress.
 
+### Start a fresh run after a failure
+
+When recovery requires a rebuild, fix the underlying issue and apply any
+pipeline definition changes, then run:
+
+```bash
+tapstate restart <pipeline-id> --rerun
+```
+
+Review any start checks and confirm clearing state. The command stops the
+failed run, discards its saved position and accumulated pipeline state, and
+starts a fresh run on the latest applied definition (taking a fresh snapshot
+when `read_mode` includes one). Stopping leaves existing target rows in place;
+during a full load, each target's `on_full_load` policy determines whether
+those rows are kept, cleared before loading, or refused.
+
 ## Completed snapshot loads
 
 A snapshot-only run reaches `COMPLETED` after the graph drains and its target
