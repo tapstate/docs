@@ -49,9 +49,11 @@ For details on metrics and progress messages, see
 - **Logs:** Inspect recent runtime events and filter by `ERROR` to isolate
   terminal failures.
 - **Views:** Open the pipeline's materialized output collections directly from
-  the sidebar to browse **Documents** (note that source row counts and output
-  document counts differ when `nest` embeds multiple child rows into one
-  document).
+  the sidebar (or search and filter the **Views** list by **Running**,
+  **Loading**, **Inactive**, or **Attention**) to inspect **Overview**,
+  **Documents**, and
+  **Schema** tabs (note that source row counts and output document counts differ
+  when `nest` embeds multiple child rows into one document).
 
 Select **Pipelines** at the top of the sidebar to return to the list. For
 supported 1:1 table mappings, open [Validate pipeline data](/docs/guides/validate-pipeline-data)
@@ -59,10 +61,15 @@ from the pipeline's validation page rather than the builder sidebar.
 
 ## Stop and update a pipeline
 
+Stopping an active pipeline waits for execution and capture teardown before settling into `STOPPED`. Snapshot-only pipelines that have already finished in `COMPLETED` can be deleted directly without stopping first.
+
 1. Select **Stop** in the pipeline actions.
 2. Choose **Stop and keep state** to pause while keeping checkpoints for the
-   next start. Choose **Stop and clear state** only when you want to discard
-   saved checkpoints and operator state before a fresh run.
+   next start (resuming from those checkpoints rather than `start_from`). Choose
+   **Stop and clear state** only when you want to discard saved checkpoints and
+   operator state before a fresh run; the last target-confirmed incremental
+   event time (`lastIncrementalEvent`) stays available in **Pipeline settings**
+   so a `cdc_only` rerun can backfill unified or per-source start positions.
 3. Wait until the status changes to **Stopped**, open **Build**, make your
    edits, and wait for the draft to save.
 4. Check **Result Preview** and any

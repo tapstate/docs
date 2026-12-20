@@ -1,0 +1,114 @@
+---
+title: Upgrade to v0.10
+description: Upgrade a self-hosted v0.9 three-layer installation in place to v0.10, audit Nest key-tracking defaults and Durable cache privileges, and opt in to CONFIG versions 5 and 6
+ai:
+  kind: guide
+  id: upgrade-to-v0-10
+  maturity: preview
+  aliases: [v0.10 migration, upgrade from v0.9, v0.10 upgrade, CONFIG version 5, CONFIG version 6]
+---
+
+**tapstate Cloud** updates automatically without manual steps.
+
+Self-hosted **v0.9 three-layer installations** (`Configuration`, `Durable cache`, and `Application data`) upgrade in place to `v0.10.2`: verify `Durable cache` privileges, validate workspace files and Nest pipelines with the `v0.10.2` CLI, upgrade the CLI and server together, and optionally enable the new `Configuration` (`CONFIG`) capabilities.
+
+Older `v0.7` single-store deployments remain unsupported for direct in-place upgrade. Deploy a fresh three-layer `v0.10.2` installation and migrate workloads manually.
+
+## What changes on upgrade
+
+- **Durable cache capability initialization requires collection and index privileges.** When `v0.10` starts against an existing `Durable cache` MongoDB database, it prepares optional capability metadata in the background. Verify that the `Durable cache` user has `createCollection` and `createIndex` on its configured database; setup preflight also checks these privileges and distinguishes authentication errors from missing permissions (`TS0210026`).
+- **Upsert Nest `array` and `rollup` embeds default `trackKeyChanges` to `true` on publish.** Already-published pipelines preserve their saved `trackKeyChanges` behavior when restarted in `v0.10`. However, publishing a draft or republishing an existing `upsert` pipeline with Nest `array` or `rollup` embeds now enables key-change tracking unless you explicitly specify `trackKeyChanges: false`. Sources participating in key-tracked embeds need CDC before-images (for PostgreSQL, `REPLICA IDENTITY FULL`).
+- **Completed snapshot pipelines no longer require Stop before delete.** Snapshot-only pipelines in `COMPLETED` state can be deleted directly.
+- **Optional one-way `CONFIG` upgrades (`version 5` and `version 6`).** Fresh `v0.10` installations initialize `CONFIG` version `5` (`GET /version` returns `"dataVersion": 5`, including first-clearing-Stop and durable Stop completion). Existing `v0.9` installations keep their existing `CONFIG` version (for example `3` or `4`) unless you opt in offline using the **`v0.10.2`** server binary (`./bin/tapstate-server migrate` or `docker compose run --rm --no-deps server migrate`):
+  - `--enable-stop-completion` (`CONFIG` version `5`, for upgraded stores below v5): waits for runtime execution and capture teardown before marking a stopping pipeline `STOPPED`.
+  - `--enable-start-admission` (`CONFIG` version `6`, for both fresh `v0.10` and upgraded stores): enables CDC `UPDATE`/`DELETE` before-image startup admission checks (`TS0290013` / `TS0290014`) and durable recording of rejected Start attempts. Activating `CONFIG` version `6` preserves your store's existing base feature level—it does **not** automatically enable durable Stop completion on a store below v5, so run `--enable-stop-completion` as well if you want both.
+  Once upgraded to `CONFIG` version `5` or `6`, `v0.9.0` cannot open that `Configuration` database (`TS0420001`).
+- **Built-in validation and engine alert preparation for upgraded clusters.** New `v0.10` installations seed built-in `validation.*` and `cluster.engine-unavailable` alert rules automatically. Upgraded self-hosted installations can inspect and prepare missing built-in rules offline with `--validation-alerts-status` and `--prepare-validation-alerts="$operation_id"` (preserving existing rule edits, disabled/retired rules, and subscriptions).
+- **Matching `v0.10.2` CLI, server, and cluster members.** Do not mix `v0.9` and `v0.10` members in the same cluster.
+
+## Before you upgrade
+
+- Install the [v0.10.2 CLI](/docs/overview/install) separately so you can validate workspace YAML files before replacing running servers.
+- Back up your **Configuration** database (including `cluster_keys`), **Durable cache**, any custom Nest state databases, and the self-hosted installation directory (`stage.json`, `configuration.uri`, and CA files) before stopping services or running `tapstate-server migrate`.
+- Verify `Durable cache` credentials grant `readWrite` (specifically `createCollection` and `createIndex`) on the `Durable cache` database.
+- Check any `nest` pipeline whose draft or `.tap.yml` file will be republished on `v0.10`: confirm whether upstream tables capture before-images, or set `trackKeyChanges: false` where array/rollup items never change keys.
+
+## 1. Validate workspace files with the v0.10.2 CLI
+
+Run offline validation against your local `.tap.yml` workspace before stopping your `v0.9` server:
+
+```bash
+tapstate validate
+```
+
+Pass a workspace directory or file path (for example `tapstate validate ./workspace`) when validating outside the default workspace root, and resolve any validation errors before stopping your running server.
+
+## 2. Stop v0.9 servers and back up storage
+
+1. Before shutting down the server, stop any pipelines you do not plan to resume in place while preserving checkpoints using `tapstate stop <pipeline-id> --keep-state` (or **Stop and keep state** in the web application), or leave long-running CDC jobs stopped after saving checkpoints. If you plan to run `--prepare-validation-alerts`, also pause manual and scheduled `FULL` data validation starts and wait for active validation runs and outstanding start permissions to settle. Then stop every `v0.9` server member or Kubernetes `StatefulSet` pod cleanly and confirm all processes have exited.
+2. Take a paired, consistent backup of the **Configuration** database (including `cluster_keys`), **Durable cache**, any custom Nest state databases, and the self-hosted installation directory (`stage.json`, `configuration.uri`, and CA files). Keep this paired backup until `v0.10.2` verification passes.
+
+## 3. Switch to the v0.10.2 binary and run optional offline migrations
+
+First update your container image to `ghcr.io/tapstate/tapstate:0.10.2` (or unpack the `v0.10.2` server distribution) while keeping the **same installation directory and storage settings**, without starting the server yet. Run all `migrate` commands below using the **`v0.10.2`** binary or image—older `v0.9` binaries do not recognize the `v0.10` maintenance flags.
+
+Fresh `v0.10` installations already enable stop completion and built-in validation alert rules (`CONFIG` v5 by default), and can opt into `CONFIG` v6 (`--enable-start-admission`) offline. If you are upgrading an existing `v0.9` installation and want built-in validation alert preparation, durable Stop completion, or CDC start admission checks enabled before starting `v0.10.2`, run `migrate` while all server writers remain stopped and isolated.
+
+Pass `--tapstate.installation.directory=/var/lib/tapstate/installation` (or your installation directory path). On Docker Compose deployments, invoke `docker compose run --rm --no-deps server migrate ...` (with the `0.10.2` image configured) instead of `./bin/tapstate-server migrate ...`:
+
+```bash
+# Inspect built-in validation alert readiness
+./bin/tapstate-server migrate --validation-alerts-status \
+  --tapstate.installation.directory=/var/lib/tapstate/installation
+
+# Docker Compose form:
+# docker compose run --rm --no-deps server migrate --validation-alerts-status \
+#   --tapstate.installation.directory=/var/lib/tapstate/installation
+
+# Prepare missing built-in validation alert rules using one operator-assigned lowercase UUID
+# Reuse the exact same lowercase UUID (with `=`) if retrying a PREPARING state
+operation_id="$(uuidgen | tr '[:upper:]' '[:lower:]')"
+./bin/tapstate-server migrate --prepare-validation-alerts="$operation_id" \
+  --tapstate.installation.directory=/var/lib/tapstate/installation
+
+# Enable durable Stop completion on upgraded stores below CONFIG v5 (irreversible without paired backup)
+./bin/tapstate-server migrate --enable-stop-completion \
+  --tapstate.installation.directory=/var/lib/tapstate/installation
+
+# Enable CDC before-image start admission checks (CONFIG v6, irreversible without paired backup;
+# preserves existing base features—does not implicitly enable Stop completion on stores below v5)
+./bin/tapstate-server migrate --enable-start-admission \
+  --tapstate.installation.directory=/var/lib/tapstate/installation
+```
+
+`--validation-alerts-status` prints `Validation alerts: READY` (plus `Operation: <uuid>`), `NOT PREPARED`, or `PREPARING` (with `Operation: <uuid>` when resuming); `--prepare-validation-alerts=<uuid>` requires `=` and a strictly lowercase UUID. Skip `--enable-stop-completion` and `--enable-start-admission` if you want to keep your prior `CONFIG` version for direct rollback to `v0.9.0`.
+
+## 4. Start v0.10.2 and check health
+
+1. Confirm every node runs `0.10.2` and points to the same installation directory and `Configuration`, `Durable cache`, and `Application data` stores.
+2. Start the `v0.10.2` server(s) and verify startup health:
+
+```bash
+curl -s http://127.0.0.1:8080/version
+curl -s http://127.0.0.1:8080/healthz
+```
+
+Verify `GET /version` returns `"version":"0.10.2"` and the expected `"dataVersion"` (your prior `CONFIG` version such as `3` or `4` if unchanged, `5` after `--enable-stop-completion`, or `6` after `--enable-start-admission`).
+
+## 5. Verify workloads after upgrade
+
+1. Sign in with the `v0.10.2` CLI or web UI and check that existing Sources, Pipelines, Alerts, and Connector center packages are visible.
+2. Resume or run a representative pipeline and verify metrics and `tapstate snapshot` output.
+3. If you use Streamable HTTP `/mcp` for remote AI clients, issue a scoped `cyxt_` token from **Connect MCP** in the sidebar and call `tools/list` over `POST /mcp` to confirm the expected read/write tool set.
+
+## Rollback notes
+
+- **If you kept your prior `CONFIG` version (below `5`):** Stop all `v0.10.2` servers, confirm no `v0.10`-only configuration (such as target `match_fields` or `source[].start_from` in saved pipelines) was applied if strict `v0.9` schema parity is needed, and start `v0.9.0`.
+- **If you ran `--enable-stop-completion` or `--enable-start-admission` (`CONFIG` v5/v6):** Do **not** start `v0.9.0` against the upgraded stores. Stop and isolate all `v0.10.2` nodes, restore your paired pre-upgrade backup (**Configuration** with its keyring, **Durable cache**, and deployment materials), start `v0.9.0`, and verify restored source positions and target state before resuming workloads.
+
+## Related pages
+
+- [v0.10 release notes](/docs/releases/v0.10)
+- [Upgrade to v0.9](/docs/guides/upgrade-to-v0-9)
+- [Storage and recovery](/docs/manage/storage-recovery)
+- [High-availability clusters](/docs/guides/cluster)

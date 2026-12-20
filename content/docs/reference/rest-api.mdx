@@ -55,15 +55,15 @@ curl -sS http://127.0.0.1:8080/version
 
 ```json
 {
-  "version": "0.9.0",
+  "version": "0.10.2",
   "dslVersions": ["tapstate/v1"],
-  "dataVersion": 4
+  "dataVersion": 5
 }
 ```
 
 `version` identifies the server release. `dslVersions` lists the accepted
 authoring grammars, and `dataVersion` identifies the Configuration store schema
-(`4` on v0.9.0 with first-clearing-Stop enabled; v0.8 uses `3` and v0.7
+(`5` on fresh `v0.10` installs with durable Stop completion enabled, `6` with CDC start admission enabled while preserving the store's prior base feature level, or `1`–`4` when preserving an unmigrated three-layer store; `v0.7`
 single-store deployments report `12`). Check these values after an upgrade;
 installing a newer CLI does not change them.
 
@@ -211,8 +211,8 @@ do not use this field as a pipeline readiness check.
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/artifacts:apply` | Parse, validate, and apply a batch of raw YAML drafts. |
-| `POST` | `/api/artifacts:validate` | Parse and validate a batch of raw YAML drafts without storing them. |
+| `POST` | `/api/artifacts:apply` | Parse, validate, and apply a batch of raw YAML drafts (accepts `resolveStored: true` to reference saved Sources without repeating them in `drafts`). |
+| `POST` | `/api/artifacts:validate` | Parse and validate a batch of raw YAML drafts without storing them (accepts `resolveStored: true` for saved Sources; returns `pipelineInputHints` on Source-only batches when a Source omits `mode`). |
 | `GET` | `/api/artifacts` | List stored artifacts; optional `kind` query parameter. |
 | `GET` | `/api/artifacts/{id}` | Read one stored artifact. |
 | `DELETE` | `/api/artifacts/{id}` | Permanently remove one stored artifact; requires `If-Match` with the current content hash. |
@@ -362,6 +362,7 @@ retrying.
 | `PUT` | `/api/sources/{id}` | Replace a source using `If-Match`. |
 | `DELETE` | `/api/sources/{id}` | Delete a source using `If-Match`. |
 | `GET` | `/api/sources/{id}/schema` | Read the discovered schema scoped specifically to the source's selected tables. |
+| `POST` | `/api/sources/{id}:discover-schema` | Discover and persist schema for an applied Source using its saved server configuration. |
 
 `GET /api/sources/{id}/schema` filters the discovered schema to only the tables declared in the source's `tables` configuration. To inspect the full catalog of all discovered tables across the database, use `GET /api/connections/{id}/schema`.
 
@@ -555,7 +556,7 @@ see [Cluster storage setup](/docs/quickstart#2-connect-storage) and
 | `POST` | `/api/storage/setup/commit` | Save the tested binding and continue initialization. |
 | `POST` | `/api/storage/setup/status` | Read the original setup operation by `operationId`. |
 | `POST` | `/api/storage/setup/activate` | Continue activation of the original saved binding when allowed. |
-| `POST` | `/api/storage/recovery/plan` | Preview the affected scope before recovery. |
+| `POST` | `/api/storage/recovery/plan` | Preview the affected scope before recovery (`PIPELINE`, `CLUSTER`, `SHARED_SRS`, or `CLUSTER_HISTORY_RESET`). |
 | `POST` | `/api/storage/recovery/confirm` | Confirm the exact recovery plan and revision. |
 | `POST` | `/api/storage/recovery/status` | Read the original recovery operation by `operationId`. |
 | `POST` | `/api/configuration/export` | Export selected configuration as an encrypted transfer package. |
@@ -1057,12 +1058,18 @@ Saving or compiling a draft does not start a pipeline.
 | `PUT` | `/api/pipelines/{id}/draft` | Replace a draft using `If-Match`. |
 | `DELETE` | `/api/pipelines/{id}/draft` | Discard a draft using `If-Match`; returns `204`. |
 | `POST` | `/api/pipelines/{id}/draft:preview` | Compile the saved draft or an unsaved candidate to an artifact and DSL. |
+| `POST` | `/api/pipelines/{id}/draft:node-models` | Read resolved output models and field refresh status for selected draft nodes (`revision`, `nodeIds`, optional `table`). |
 | `POST` | `/api/pipelines/{id}/draft:publish` | Compile and apply a draft at the stated revision. |
 | `POST` | `/api/pipelines/{id}/draft:rebase` | Update the draft's base artifact hash after an explicit conflict review. |
 
-Draft bodies include `pipelineId`, `mode` (`graph` or `wizard`), and the
-matching `graph` or `wizard` document. `pipelineId` must match the path. The
-server owns revision increments, timestamps, and `updatedBy`.
+Draft bodies include `pipelineId`, `mode` (`dag` or `wizard`), the matching
+`graph` (for `dag`) or `wizard` document, and an optional top-level `settings` object
+shared by both editors (`readMode`, `startFrom`, and `sourceStartFrom` keyed by
+each source's `as ?? id` binding). Legacy drafts with `wizard.readMode` remain
+readable and migrate to top-level `settings.readMode` on write; importing an
+applied pipeline into a draft preserves `settings.read_mode`,
+`settings.start_from`, and `source[].start_from`. `pipelineId` must match the
+path. The server owns revision increments, timestamps, and `updatedBy`.
 
 Draft `ETag` values are quoted positive integer revisions, such as `"3"`.
 They differ from artifact SHA-256 hashes. Copy the draft's current `ETag` into
@@ -1107,31 +1114,39 @@ and `apiKey`. A blank key reuses the scope's stored key only for the same
 provider and endpoint; changing the endpoint requires a new key. All settings
 responses include `Cache-Control: no-store`.
 
-Generation accepts `revision`, `messages`, and optional `focus`. It uses the
-saved draft and discovered MySQL/PostgreSQL schemas as context. With no input
-selected, it can include up to three available sources and 40 discovered
-tables. A larger source/table inventory requires a source and input selection.
-Context can be narrowed further when the schema is too large. Candidate tables
-must be present in the included schema context, and a proposal cannot replace
-an already selected destination Source.
+Generation accepts `revision`, `messages`, optional `focus`, and optional
+bounded multi-turn context (`workingWizard` for an unapplied validated
+candidate up to 32 KiB, and `lastValidationDiagnostics` with up to 8 diagnostic
+entries). It uses the saved draft and discovered MySQL/PostgreSQL schemas as
+context. With no input selected, it can include up to three available sources
+and 40 discovered tables. A larger source/table inventory requires a source and
+input selection. Context can be narrowed further when the schema is too large.
+Candidate tables must be present in the included schema context, and a proposal
+cannot replace an already selected destination Source.
 
-HTTP `200` only opens the event stream: inspect its status, error, finish, and
-`data-proposal` events. A response may ask for clarification without returning
-a proposal. Failed candidate validation can also return a request for more
-input with diagnostics; do not treat it as an applicable proposal. Closing the
-connection cancels generation. A partial response is not an applied change.
+HTTP `200` only opens the event stream: inspect its `data-status`, reasoning
+(`reasoning-start`, `reasoning-delta`, `reasoning-end`), error, finish, and
+`data-proposal` events. Model output truncation reports `TS0210011`. A response
+may ask for clarification without returning a proposal. Failed candidate
+validation emits a `data-status` event with `data.state: "needs-input"` and
+`data.diagnostics`, where each entry includes `code`, `params` (such as
+`params.reason` when present), optional `path` and `reasonId`, and localized
+`message` / optional `solution` (without echoing raw user or model
+expressions); do not treat it as an applicable proposal. Closing the connection
+cancels generation. A partial response is not an applied change.
 
 Validation accepts `revision` and a complete `candidateWizard` object. Inspect
-`valid`, diagnostics, the normalized candidate, and its diff. A stale revision
-requires a fresh draft and review. Neither generation nor validation saves the
-proposal, publishes the pipeline, or starts it; the client must separately
-perform the appropriate draft and lifecycle operations.
+`valid`, `validation.diagnostics` (using the same diagnostic entry fields), the
+normalized `candidateWizard` (when valid), and `diff`. A stale
+revision requires a fresh draft and review. Neither generation nor validation
+saves the proposal, publishes the pipeline, or starts it; the client must
+separately perform the appropriate draft and lifecycle operations.
 
 ## Source read retry settings
 
 Running Pipelines automatically retry recoverable source read failures from
 saved progress. Administrators inspect and update retry policy through these
-endpoints (`Cache-Control: no-store`):
+endpoints (`Cache-Control: no-store`, and `Cache-Control: no-store, no-transform` on strong-ETag Source, Pipeline, Draft, and View responses):
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -1215,8 +1230,9 @@ Position document shape:
 | `GET` | `/api/pipelines/{id}/run-progress` | Live startup, target-confirmed full load, and CDC readiness milestones across cluster members |
 | `GET` | `/api/pipelines/{id}/metrics` | Open metric map, opaque `opaque-v1:<sha256>` position fingerprints, `positionsNotCollected`, and structured `facts` (table series capped at 1,000 named tables) |
 | `GET` | `/api/pipelines/{id}/metrics/history` | Bounded output-rate, optional `cdcDelivery` latency, and selected-table lag history |
+| `GET` | `/api/pipelines/{id}/metrics/node-history` | Per-node 1-minute counts, processing/sink timings, and retained logical execution topology graphs (up to 15 days) |
 | `GET` | `/api/pipelines/{id}/explain` | Explanation derived from current observation evidence |
-| `GET` | `/api/pipelines/{id}/snapshot` | Legacy per-table snapshot progress and optional current-run `initialLoad` |
+| `GET` | `/api/pipelines/{id}/snapshot` | Published per-table snapshot progress, or `?view=current` (`"snapshotView": "current"`) omitting stale `initialLoad` during an active clearing pass. |
 | `GET` | `/api/pipelines/{id}/logs` | Bounded node-local log tail isolated to the Pipeline's current logical lifetime |
 | `GET` | `/api/pipelines/{id}:log-level` | Read the current runtime node-local log threshold (`ERROR`, `WARN`, `INFO`, `DEBUG`, or `TRACE`) |
 | `POST` | `/api/pipelines/{id}:log-level` | Update the runtime node-local log threshold (`{"level": "DEBUG"}`) without restarting the Pipeline |
@@ -1234,6 +1250,7 @@ The status response separates lifecycle intent from runtime evidence:
 | `failure` | Observed failure with `code`, `params`, localized `message` and `solution`, and optional `diagnostic`; omitted when absent. |
 | `plan`, `awaitingRebalance` | Execution-plan details and pending placement changes, when available. |
 | `connectorVersions` | Connector artifact SHA-256 versions pinned by the active run. |
+| `lastIncrementalEvent` | Optional `{ at, bySource }` watermark of the latest target-confirmed incremental (`INSERT`/`UPDATE`/`DELETE`) source event timestamps (`ISO-8601` instants); `bySource` maps each source binding (`as ?? id`) to its max confirmed time and `at` is the minimum across `bySource`. Retained across `STOPPED` (both `RETAINED` and `CLEARED`), `PAUSED`, and `FAILED`, and cleared on pipeline delete or `Durable cache` rebuild. Advisory only; use `/api/pipelines/{id}/position` for exact checkpoints. |
 
 A saved draft can have `displayState: "DRAFT"` and `hasArtifact: false`.
 In Cloud, an applied pipeline with catalog state `NEW` has
@@ -1340,6 +1357,35 @@ the walk.
 | `TS0400002` | 400 | Repeat the original query with its cursor, or start a new query. |
 | `TS0400003` | 410 | Start a new query without the expired cursor. |
 | `TS0400004` | 400 | Reduce the range or selected tables; a request can scan at most 25,000 raw samples. |
+
+### Per-node timings and historical topology
+
+`GET /api/pipelines/{id}/metrics/node-history` returns 1-minute per-node counts
+and latency distributions alongside the historical logical execution graphs that
+produced them (requiring the `pipeline.metrics.history` read scope; responds
+with `Cache-Control: no-store`):
+
+| Parameter | Required | Contract |
+|---|---|---|
+| `from` | Yes | Inclusive ISO-8601 / RFC3339 instant; must precede `to`. |
+| `to` | Yes | Exclusive ISO-8601 / RFC3339 instant; `to - from` must be nonempty and at most 15 days. |
+| `execution` | No | Filter to one execution attempt formatted `<jobId>/<executionId>` (unsigned decimal integers from `executions[].execution`). |
+| `node` | No | Repeat to filter up to 32 logical node IDs (non-blank, at most 256 characters each). |
+
+Queries return every 1-minute bucket overlapping `[from, to)` (buckets starting
+at or after `floorMinute(from)` and before `to`), so non-minute-aligned bounds
+include the full first and last overlapping minute buckets. Invalid ranges,
+node selections, or execution keys return HTTP `400` (`TS0210001`).
+
+The response contains:
+
+- `status`: `AVAILABLE`, `NO_RETAINED_SAMPLES`, `OUTSIDE_RETENTION`, or `UNAVAILABLE`.
+- `from`, `to`, `retentionCutoff`, `resolution` (`"PT1M"`, 1-minute sealed windows retained in `Durable cache` for 15 days), `selectedExecution`, and `truncated`.
+- `executions`: Retained logical execution graphs (`execution`, `definition` revision, `startedAt`, `observedThrough`, `nodes` with `id` and `kind` in `SOURCE | TRANSFORM | JOIN | NEST | MERGE | SINK`, and directed `edges` `{from, to}`). Each graph preserves the topology that actually ran even if the pipeline definition changed later.
+- `points`: Per-node minute buckets carrying `node`, `from`, `to`, nullable `coveredFrom`, nullable `coveredTo`, `collectors`, nullable `expectedCollectors`, `counts`, and `timings`.
+  - `counts` holds nullable `attemptedInputs`, `successfulInputs`, `outputRecords`, `confirmedRecords`, and `confirmedBatches`. An omitted or `null` field means that quantity was not measured for that node kind; `0` is a measured zero.
+  - `timings` lists series keyed by `metric` (`PROCESSING`, `QUEUE`, `BACKPRESSURE`, `ACKNOWLEDGEMENT`, `SUBMISSION`), `unit` (`EVENT`, `BATCH`, `SHARED_WORK`, `OUTPUT`), and `outcome` (`SUCCESS`, `FAILURE`, `RETRY`, `NOT_APPLICABLE`), with `count`, `sumNanos`, and nullable latency histogram `distribution` (`version`, `bins`).
+  - `coveredFrom` and `coveredTo` are `null` when reporting collectors have no shared overlapping coverage interval within that minute. Compare `collectors` (the number of runtime collectors reporting for that minute) with `expectedCollectors` (when present) before treating a minute's totals as complete cluster coverage.
 
 ### Pipeline explanations
 

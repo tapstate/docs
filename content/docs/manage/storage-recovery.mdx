@@ -129,6 +129,23 @@ procedure cannot reconstruct them.
    only for the pipelines you want to run. Repeat for each pipeline to recover;
    ordinary **Start** cannot resume from a lost checkpoint.
 
+### Reset cluster recovery history
+
+Use `CLUSTER_HISTORY_RESET` when an administrator can sign in and the server confirms that `Durable cache` has lost required cluster execution profile, node registry, capacity, or recovery queue history. Resetting clears cluster-owned runtime cache data while preserving `Configuration`, encryption keys, accounts, and source/target data:
+
+1. Stop and isolate every old cluster member, source/target connection, and in-flight writer.
+2. As an administrator, plan the reset: `POST /api/storage/recovery/plan` with `{"scope":"CLUSTER_HISTORY_RESET","pipelineIds":[]}`. Review `missingResources` and `affectedPipelineIds`.
+3. Confirm via `POST /api/storage/recovery/confirm` with `operationId`, `planHash`, `controlRevision`, `confirmed: true`, and `oldWritersIsolated: true`. Save the returned `operationId` (existing sessions are invalidated).
+4. Sign in again, check `POST /api/storage/recovery/status` until complete, then plan and confirm an ordinary `CLUSTER` recovery referencing that reset `operationId` as `previousOperationId` before rebuilding affected pipelines individually.
+
+### Offline self-hosted storage maintenance
+
+When all server processes are stopped and isolated, self-hosted administrators can inspect or advance `Configuration` features offline using `./bin/tapstate-server migrate --tapstate.installation.directory=/var/lib/tapstate/installation` (or `docker compose run --rm --no-deps server migrate ...` in Compose deployments):
+
+- `--enable-stop-completion`: activates `CONFIG` version `5` on upgraded stores below v5 so Stop waits for runtime teardown before settling to `STOPPED`.
+- `--enable-start-admission`: activates `CONFIG` version `6` (on fresh `v5` or upgraded stores) to check CDC `UPDATE`/`DELETE` before-image coverage at startup (`TS0290013` / `TS0290014`) while preserving the store's existing base feature level (run `--enable-stop-completion` as well if you also want durable Stop completion on a store below v5).
+- `--validation-alerts-status` / `--prepare-validation-alerts="$operation_id"`: checks or seeds missing built-in validation and engine alert rules on upgraded installations after draining active `FULL` validation runs, using `=` and an operator-assigned strictly lowercase UUID.
+
 ## Check the result
 
 If a request times out or the page closes, use **Check original result** with

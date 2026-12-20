@@ -1,470 +1,244 @@
 ---
 title: MCP integration
-description: Connect an MCP-compatible host to a running tapstate server through the CLI gateway
-sidebar:
-  order: 2
+description: Connect AI coding clients to tapstate Cloud Hosted MCP, self-hosted Streamable HTTP /mcp, or the local tapstate mcp stdio gateway.
 ai:
   kind: reference
   id: mcp
   maturity: preview
-  aliases: [tapstate MCP, Model Context Protocol, MCP host, AI tool integration, tapstate data browser MCP]
+  aliases: [tapstate mcp, hosted mcp, model context protocol, cloud mcp, http mcp]
 ---
 
-import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
-import { McpConnectionFlow } from '@/components/mdx';
+`tapstate` exposes control-plane operations over the Model Context Protocol (MCP) through three transport modes:
 
-MCP (Model Context Protocol) lets an AI desktop app, editor, or agent call
-selected tapstate control-plane operations through a standard tool interface.
-Tapstate provides a local MCP gateway in the complete CLI bundle.
+| Mode | Endpoint / command | Auth & scopes | Tool count | Best for |
+| --- | --- | --- | --- | --- |
+| **tapstate Cloud Hosted MCP** | `https://cloud.tapstate.com/mcp` | OAuth 2.1 (`workload:read`, plus `workload:write` for mutations) | 22 read / 36 read+write | Remote AI clients authoring Cloud Clusters via Drafts & Sources |
+| **Self-hosted Streamable HTTP** | `POST https://<host>/mcp` | Bearer `cyxt_` token (`Read-only` or `Read & write`) | 23 read / 37 read+write | Remote AI clients against your self-hosted server |
+| **Local CLI gateway (`stdio`)** | `tapstate mcp` | `TAPSTATE_TOKEN` (`cyxt_...`) + `--allow-write` opt-in | 27 read / 49 read+write | Local editors reading/applying workspace `.tap.yml` files |
 
-The gateway is an optional integration for a self-hosted server. It does not
-install or start a tapstate server, provide a web UI, or expose an MCP HTTP
-endpoint from the server. Cloud uses managed browser sign-in; the machine-token
-setup below applies to self-hosted deployments.
+All three modes expose only read-scoped tools unless write access is explicitly authorized. Never expose credentials or secrets in tool arguments that appear in client chat transcripts; use environment variables or client secret prompts where shown below.
 
-The local gateway does not sign in to a Cloud Cluster. For agent automation
-on a server you operate, follow [CLI and automation](/docs/self-hosted#cli-and-automation).
+## Connect to tapstate Cloud
 
-## How the connection works
-
-The MCP host starts `tapstate mcp` as a local process and speaks MCP over the
-process's standard input and output. The gateway then calls an already-running
-tapstate server over its authenticated HTTP(S) control plane.
-
-<McpConnectionFlow />
-
-This means the CLI and the server have separate responsibilities:
-
-- The **MCP host** launches and supervises the local gateway.
-- The **CLI bundle** supplies the `tapstate mcp` command and its sidecar.
-- The **tapstate server** authenticates requests and performs the operation.
-- The **MCP gateway** does not replace the server or the server's authorization
-  checks.
-
-The local server-backed path is provided by the disposable Docker playground.
-Run the [local quickstart](/docs/overview/quickstart) when you need a local
-server to test the integration.
-
-The gateway connects to self-hosted servers only. It does not support Cloud
-sign-in or every operation available in the web application or REST API.
-
-## Use the playground configuration
-
-After the [local quickstart](/docs/overview/quickstart#connect-your-own-ai-agent),
-check for `tapstate-demo/tapstate-mcp.json`. When generated, the setup creates a
-complete MCP server entry and a write token scoped to the disposable local
-server. This file contains private credential material: do not commit it or
-paste it into a support request, and remember that unlike a read token it
-permits mutations.
-
-Use the generated entry with an MCP host on the Docker host. The script selects
-a native gateway when Java 21 or newer is available, or a Docker gateway when
-available. Keep its executable path, environment, and arguments together. If
-generation is absent or fails, configure the gateway manually using the
-following requirements and authentication steps.
-
-## Requirements
-
-Before configuring an MCP host, make sure that:
-
-1. You installed the complete CLI bundle, not only a standalone `bin/tapstate`
-   binary. The bundle keeps `bin` and `libexec` together so the CLI can find its
-   sidecar.
-2. A tapstate server is already running and reachable from the gateway.
-3. You have administrator credentials to create a scoped machine token, or an
-   existing machine token with the scope required by the tools you plan to use.
-4. The complete CLI bundle's sidecar is `tapstate-mcp.jar`, so Java 21 or newer is
-   required for this release. The native CLI's offline commands do not require
-   Java.
-
-For a loopback server, use `http://127.0.0.1:8080` or another loopback address.
-For a remote server, use HTTPS. The gateway rejects a non-loopback HTTP URL.
-
-## Authenticate the host
-
-Do not give an MCP host the tapstate administrator password. Use the password
-once in an interactive CLI session, then create a scoped machine token for the
-host.
-
-Start the CLI and connect to the server:
-
-```bash
-tapstate -w tapstate-work
-```
-
-Press `F6` to open Shell, then log in as an administrator and enter the password only when the
-prompt requests it:
+**tapstate Cloud Hosted MCP** serves Streamable HTTP at:
 
 ```text
-connect http://127.0.0.1:8080
-login admin
-Password:
+https://cloud.tapstate.com/mcp
 ```
 
-Create a read token for read-only tools:
+- **Authentication:** Standard OAuth 2.1 authorization with PKCE and rotating refresh tokens. Clients request `workload:read` (22 read tools) or `workload:read workload:write` (36 tools).
+- **Cluster compatibility:** Hosted MCP requires a Cloud Cluster running `v0.10.0` or newer. Older Cluster runtimes prompt you to upgrade from the Cluster view before MCP clients can connect.
+- **Setup entry points:**
+  - Open **Clusters** and select **Connect AI (MCP)** on a Cluster row.
+  - Inside a Cluster workspace, select **Connect MCP** in the sidebar.
+  - Install the `tapstate-cloud` skill bundle from `tapstate/tapstate-skills` in compatible agent clients for Cloud drafting guidance.
+- **Revoke access:** Open **Settings → Authorized apps** in Cloud (see [Organizations](/docs/manage/organizations)) to inspect active OAuth grants and revoke client access at any time.
 
-```text
-token create --scope read -o json
-```
+Cloud Hosted MCP authors pipelines through **Pipeline Drafts** (`pipeline_draft_*`) and structured **Sources** (`source_create`, `source_update`) rather than raw multi-document YAML strings.
 
-Use a dedicated read token for each MCP host. The bearer value is displayed
-once; copy it into the host's protected local secret configuration. The host
-presents this token to the tapstate server on every request, and the server
-verifies its scope. The host does not repeat the administrator-password login.
+## Connect to a self-hosted server
 
-When an MCP tool accepts connector settings, you can use environment references
-in those settings. `${VAR}` requires `VAR` to be set; `${var:NAME:default}`
-uses `default` when `NAME` is not set. The local gateway expands these references
-before it sends the request. A missing required variable returns
-`TS0260002`; keep the values in the host or process environment instead of
-putting secrets in tool arguments.
+### Streamable HTTP endpoint (/mcp)
 
-See [Manage machine tokens](/docs/reference/cli#manage-machine-tokens) for list
-and revoke commands, or the [REST API machine-token endpoints](/docs/reference/rest-api#machine-token-endpoints)
-for the HTTP request and response.
+Self-hosted servers expose Streamable HTTP at `POST https://<host>/mcp` (`tapstate.mcp.http.enabled=true` by default). To disable the remote HTTP endpoint completely, set `tapstate.mcp.http.enabled=false` in server configuration.
 
-## Start the gateway manually
-
-Set `TAPSTATE_TOKEN` in the environment through your shell's secret-handling
-method rather than passing the value as a command argument. The gateway accepts
-`TAPSTATE_SERVER_URL` as a default server URL; passing `--server` makes the
-target explicit:
+1. Open **Connect MCP** in the self-hosted sidebar and create a scoped machine token (`cyxt_...`):
+   - **Read & write (default):** Grants all 23 read tools plus 14 remote-safe write tools (37 total).
+   - **Read-only:** Grants only the 23 read tools.
+   - Tokens created with `admin` privileges are clamped to `write` scope on `/mcp` and do not gain admin control-plane tools; the **Manage MCP tokens** dialog in the web UI lists active non-admin (`read` and `write`) tokens, while `GET /api/tokens` returns all caller-owned tokens including `admin` tokens.
+2. Export the token in an environment variable (`TAPSTATE_MCP_TOKEN`) or configure your client's secret input prompt rather than pasting the token directly into checked-in config files:
 
 ```bash
-tapstate mcp --server http://127.0.0.1:8080
+export TAPSTATE_MCP_TOKEN="cyxt_your_scoped_token"
 ```
-
-When the command starts successfully, it waits for MCP JSON-RPC messages on
-standard input. It is not an interactive tapstate prompt. Keep this process in
-the foreground when testing it manually; an MCP host normally starts and
-stops it for you.
-
-If the server is remote, use its HTTPS URL:
 
 ```bash
-tapstate mcp --server https://tapstate.example.com
+# Codex CLI (reads bearer token from TAPSTATE_MCP_TOKEN env var)
+codex mcp add tapstate \
+  --url https://tapstate.example.com/mcp \
+  --bearer-token-env-var TAPSTATE_MCP_TOKEN
 ```
-
-Do not put a real token in a checked-in host configuration, shell history, or a
-support report. Use the host's secret or environment-variable facility.
-
-## Configure an MCP host
-
-MCP hosts use different settings locations, but the registration has the same
-shape: launch the installed `tapstate` executable, pass `mcp` and the server
-URL as arguments, and provide `TAPSTATE_TOKEN` as an environment variable.
-
-Set `TAPSTATE_TOKEN` in the current shell using your local secret-handling
-method. The following commands copy its current value into the client's local
-MCP configuration.
-
-<Tabs items={["Codex", "Claude Code"]} label="MCP host">
-<Tab value="Codex">
-
-Register the stdio gateway with Codex, then inspect the saved entry:
-
-```bash
-codex mcp add \
-  --env TAPSTATE_TOKEN="$TAPSTATE_TOKEN" \
-  tapstate -- \
-  "$HOME/.tapstate/bin/tapstate" mcp \
-  --server http://127.0.0.1:8080
-
-codex mcp get tapstate
-```
-
-</Tab>
-<Tab value="Claude Code">
-
-Register the stdio gateway for the current user, then inspect the saved entry:
-
-```bash
-claude mcp add --scope user tapstate \
-  -e TAPSTATE_TOKEN="$TAPSTATE_TOKEN" -- \
-  "$HOME/.tapstate/bin/tapstate" mcp \
-  --server http://127.0.0.1:8080
-
-claude mcp get tapstate
-```
-
-</Tab>
-</Tabs>
-
-Protect the resulting client configuration as a secret-bearing file. Do not
-commit it to a repository or include it in a support report.
-
-### Other MCP hosts
-
-For a host that accepts an `mcpServers` JSON object, the shape is:
 
 ```json
+// Claude Code (.mcp.json) / Cursor (.cursor/mcp.json)
 {
   "mcpServers": {
     "tapstate": {
-      "command": "/Users/you/.tapstate/bin/tapstate",
-      "args": [
-        "mcp",
-        "--server",
-        "http://127.0.0.1:8080"
-      ],
-      "env": {
-        "TAPSTATE_TOKEN": "<server-token>"
+      "type": "http",
+      "url": "https://tapstate.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${TAPSTATE_MCP_TOKEN}"
       }
     }
   }
 }
 ```
 
-Replace `command` with the absolute path to the installed CLI on your system.
-If you installed to another directory, use that directory's `tapstate` entry
-point. Keep the corresponding `libexec/tapstate-mcp.jar` beside the versioned
-CLI bundle; moving only the executable breaks sidecar discovery.
+```json
+// VS Code (.vscode/mcp.json, prompts for input without committing the token)
+{
+  "inputs": [
+    {
+      "id": "tapstate_mcp_token",
+      "type": "promptString",
+      "description": "tapstate MCP bearer token (cyxt_...)",
+      "password": true
+    }
+  ],
+  "servers": {
+    "tapstate": {
+      "type": "http",
+      "url": "https://tapstate.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${input:tapstate_mcp_token}"
+      }
+    }
+  }
+}
+```
 
-After saving the host configuration, restart or reload the host according to
-its instructions. A healthy integration should start the process, complete the
-MCP initialization handshake, and return the read-only tools from `tools/list`.
+**HTTP endpoint guardrails:**
 
-## Verify the connection
+- Only `POST /mcp` is accepted (`GET` / `DELETE` return `405 Method Not Allowed`).
+- Requires `Authorization: Bearer cyxt_...`. When sent, `MCP-Protocol-Version` must be `2025-11-25`, `2025-06-18`, or `2025-03-26`, and `Accept` must allow `application/json` (for example `application/json, text/event-stream`).
+- Requests carrying an `Origin` header are rejected (`403`) to prevent DNS-rebinding attacks; requests carrying `Cookie` headers are rejected (`401`).
+- Request bodies are capped at `256 KiB` (`262,144` bytes).
+- Server-side `${ENV_VAR}` placeholder expansion is disabled on `/mcp` calls, and all `storage_*`, `configuration_*`, and `ADMIN` operations are excluded.
 
-After reloading the host:
+### Local stdio gateway
 
-1. Confirm that the `tapstate` MCP entry starts without a handshake or
-   authentication error.
-2. Confirm that the client's available MCP tools include `system_version` and
-   `connector_list`.
-3. Ask the host to call `system_version`. It identifies the server before the
-   agent reasons about supported operations.
-4. Ask the host to call `connector_list`. A successful call verifies the local
-   process, MCP handshake, server URL, and machine token.
+Use `tapstate mcp` when your agent runs locally alongside `.tap.yml` workspace files or needs CLI-backed local storage and configuration tools.
 
-If a tool call returns `isError: true`, the MCP layer is reporting a failed tool
-call from the local gateway, an unreachable server, or a server-side refusal.
-Inspect the returned `code`, `message`, and `params`, then check the server URL,
-token scope, and server state.
+#### Authenticate the host
+
+Create a revocable machine token (`cyxt_...`) from **Connect MCP** in the web UI or inside an authenticated CLI session (`token create --scope read` or `token create --scope write`).
+
+`tapstate mcp` reads credentials only from `TAPSTATE_TOKEN`—it does not reuse interactive CLI login sessions and intentionally has no `--token` flag. Set the server URL with `--server <URL>` (highest priority) or `TAPSTATE_SERVER_URL` (default: `http://127.0.0.1:8080`). Non-loopback URLs must use HTTPS.
+
+Pass the token through your MCP client's environment instead of committing secrets into checked-in config files:
+
+```json
+{
+  "mcpServers": {
+    "tapstate": {
+      "command": "tapstate",
+      "args": ["mcp", "--allow-write"],
+      "env": {
+        "TAPSTATE_SERVER_URL": "https://tapstate.example.com",
+        "TAPSTATE_TOKEN": "${TAPSTATE_MCP_TOKEN}"
+      }
+    }
+  }
+}
+```
+
+Omit `--allow-write` to keep the local gateway read-only (27 read tools). `--allow-write` only exposes write tools in the local gateway; the server still enforces the token's scope, so a read-only token cannot perform writes. Local `stdio` is the only mode that expands local `${ENV_VAR}` placeholders in YAML/config arguments on the client host before sending requests.
+
+#### Use the playground configuration
+
+The local Docker quickstart listens on `http://127.0.0.1:8080` (the default server URL). Export a scoped machine token and start the gateway:
+
+```bash
+export TAPSTATE_TOKEN="cyxt_your_scoped_token"
+tapstate mcp --allow-write
+```
+
+Or pass `--server http://127.0.0.1:8080` explicitly in the MCP client `args`. Review [Local playground](/docs/overview/quickstart) before enabling write tools in shared environments.
+
+## Stored sources and authoring workflows
+
+### Validate and apply against saved sources (`resolveStored`)
+
+In `stdio` and self-hosted HTTP `/mcp`, `artifact_validate` and `artifact_apply` default to closed resource bundles where every referenced Source must appear in the submitted `drafts` batch.
+
+When a Pipeline references Sources that already exist on the server, set `resolveStored: true` on **both** `artifact_validate` and `artifact_apply`, and submit only the Pipeline drafts (or include any new/edited Sources in the same batch alongside saved ones). A Source read by a Pipeline still needs a connector-supported `mode` (and `tables` where applicable); when validating a Source-only batch where a Source omits `mode`, `artifact_validate` returns `pipelineInputHints` identifying the Source that needs `mode` before a Pipeline can read from it.
+
+### Cloud Hosted MCP vs YAML artifact authoring
+
+- **Cloud Hosted MCP** creates and edits resources using typed **Source** tools (`source_create`, `source_update`) and **Pipeline Draft** tools (`pipeline_draft_create`, `pipeline_draft_replace`, `pipeline_draft_preview`, `pipeline_draft_publish`). Editing or deleting requires optimistic concurrency hashes (`expectedContentHash` for Sources/Pipelines, `expectedRevision` for Drafts) so Web Console edits are never silently overwritten.
+- **Self-hosted HTTP & Local `stdio`** support structured Source CRUD (`source_create`, `source_update`, `source_discover_schema`), declarative `tapstate/v1` YAML tools (`artifact_validate`, `artifact_apply`, `artifact_get`, `artifact_delete`), and `pipeline_draft_delete` for discarding editable drafts.
 
 ## Tools
 
+All tool identifiers convert `.` and `-` in canonical operation IDs to `_` (for example, `source.discover-schema` becomes `source_discover_schema`).
+
 ### Read-only tools
 
-By default, the gateway exposes read-only tools:
+| Tool | Purpose | Local CLI (stdio) (27) | Self-hosted HTTP (23) | Cloud MCP (22) |
+| --- | --- | --- | --- | --- |
+| `system_version` | Server release, supported DSL grammar versions, and `CONFIG` `dataVersion`. | Yes | Yes | — |
+| `connector_list` | List connectors visible to the server (`type`, availability, capabilities). | Yes | Yes | Yes |
+| `connector_get` | Inspect one connector's live configuration schema, defaults, and availability. | Yes | Yes | Yes |
+| `source_list` | Page through configured Sources (`limit` 1–200, `offset`; config omitted). | Yes | Yes | Yes |
+| `source_get` | Read one Source with secret-redacted config, `configuredSecrets`, and `contentHash`. | Yes | Yes | Yes |
+| `source_draft` | Render starter `tapstate/v1` YAML for a connector from its live contract. | Yes | Yes | — |
+| `source_schema` | Read the latest discovered schema persisted for a Source (declared tables). | Yes | Yes | Yes |
+| `connection_test_result` | Read the latest persisted connection probe result. | Yes | Yes | Yes |
+| `connection_schema` | Read the latest persisted connection-level discovered schema. | Yes | Yes | — |
+| `artifact_validate` | Validate `tapstate/v1` YAML without mutating state; supports `resolveStored: true`. | Yes | Yes | — |
+| `artifact_get` | Read an applied resource as canonical YAML plus its stored `contentHash` (Source `config` is omitted, while `contentHash` reflects the complete stored resource). | Yes | Yes | — |
+| `pipeline_list` | Page through applied Pipelines with Source summaries and live status. | Yes | Yes | Yes |
+| `pipeline_get` | Read one applied Pipeline's `contentHash`, Source summaries, and lifecycle state. | — | — | Yes |
+| `pipeline_draft_list` | List editable Pipeline authoring drafts with revisions and publication status. | — | — | Yes |
+| `pipeline_draft_get` | Read one Pipeline draft's revision, mode, top-level sync `settings` (`readMode`, `startFrom`, `sourceStartFrom`), and graph or wizard definition. | — | — | Yes |
+| `pipeline_draft_preview` | Compile and validate a saved Pipeline draft revision into `tapstate/v1` DSL. | — | — | Yes |
+| `pipeline_preview` | Run a bounded read-only data preview (`pipelineId` is required, with optional unsaved YAML `drafts`) with zero target writes. | Yes | Yes | Yes |
+| `pipeline_start_checks` | Preview start checks (`PASS`, `WARN`, `CONFIRM`, `BLOCK`) and candidate actions without starting. | Yes | Yes | Yes |
+| `pipeline_status` | Read a Pipeline's current lifecycle state and optional `lastIncrementalEvent` watermark. | Yes | Yes | Yes |
+| `pipeline_metrics` | Read the latest bounded metrics snapshot for a Pipeline. | Yes | Yes | Yes |
+| `pipeline_snapshot` | Read per-table initial load and snapshot progress. | Yes | Yes | Yes |
+| `pipeline_logs` | Read bounded, secret-redacted log lines for a Pipeline. | Yes | Yes | Yes |
+| `pipeline_metrics_history` | Page through retained, reset-aware output rates and per-table lag. | Yes | Yes | Yes |
+| `pipeline_explain` | Read evidence-backed diagnostics for the latest Pipeline observation. | Yes | Yes | Yes |
+| `data_browser_collections` | List actual collections/tables visible on a Source connection. | Yes | Yes | Yes |
+| `data_browser_find` | Read a bounded sample of rows from one Source collection/table. | Yes | Yes | Yes |
+| `data_browser_stats` | Read collection/table row count and size estimates. | Yes | Yes | Yes |
+| `storage_status` | Read local self-hosted storage layer status. | Yes | — | — |
+| `storage_setup_status` | Read in-progress local storage setup operation status. | Yes | — | — |
+| `storage_recovery_status` | Read local storage recovery operation status. | Yes | — | — |
+| `configuration_import_status` | Read local encrypted configuration import status. | Yes | — | — |
 
-| MCP tool | Purpose |
-|---|---|
-| `system_version` | Report the server release, accepted DSL versions, and system-data schema version. |
-| `artifact_validate` | Validate a complete `tapstate/v1` workspace without writing it. |
-| `artifact_get` | Read one applied resource's display representation and full-resource content hash. |
-| `source_draft` | Render canonical YAML for a source from its live connector contract. |
-| `source_list` | List source IDs, connectors, and metadata without connection config; accepts optional `offset` and `limit`. |
-| `connection_test_result` | Read the latest persisted connection-test result. |
-| `connection_schema` | Read the latest discovered source schema. |
-| `connector_list` | List connectors visible to the online server. |
-| `connector_get` | Read a connector's live specification and availability. |
-| `data_browser_collections` | List the collections held by a declared source's database. |
-| `data_browser_find` | Read a bounded preview of rows from one collection. |
-| `data_browser_stats` | Read the collection metadata reported by its connector. |
-| `pipeline_list` | List artifact-backed pipelines; accepts optional `offset` and `limit`. |
-| `pipeline_start_checks` | Read the start report without starting; accepts `id` and optional `intent` (`start` or `rerun`). |
-| `pipeline_status` | Read a pipeline's current lifecycle status. |
-| `pipeline_metrics` | Read the latest bounded pipeline metrics. |
-| `pipeline_metrics_history` | Read bounded output-rate and selected-table lag history. |
-| `pipeline_explain` | Explain the current pipeline observation. |
-| `pipeline_snapshot` | Read the latest per-table snapshot progress. |
-| `pipeline_logs` | Read a bounded, secret-redacted pipeline log tail. |
+#### Pipeline history and explanations
 
-`pipeline_list` does not include draft-only pipelines. For Sources, `artifact_get` omits connector `config` from the display YAML. Its content hash still identifies the full stored resource; do not use the display representation as a backup or reapply it as a complete definition.
-
-`pipeline_status` separates `desiredState`, `displayState`, and runtime
-observation. A known pipeline without an observation returns `state: "NEW"`
-without `observedState` or `observedAt`. Metrics, snapshot, and explain can
-still return `TS0400001`.
+- **`pipeline_metrics_history`**: Returns target-acknowledged output throughput and source lag over retained windows using cursor pagination (`nextCursor`). Keep all filter arguments identical when following `nextCursor`.
+- **`pipeline_explain`**: Produces a structured checklist over the latest observation, distinguishing confirmed causes (`match-key-order`, CDC lag, connection failures) from areas with insufficient evidence rather than inventing a clean health verdict.
+- **`pipeline_preview`**: Runs a bounded read-only preview of an applied Pipeline (by `pipelineId`) or candidate YAML `drafts` without modifying state or writing to targets.
 
 ### Write tools
 
-Start the gateway with `--allow-write` and a write-scoped token to expose
-these additional tools. Enabling tools does not bypass server authorization.
+Write tools require `workload:read workload:write` (Cloud OAuth—`workload:read` is always required), a **Read & write** `cyxt_` token (self-hosted HTTP `/mcp`), or `--allow-write` with a write-capable token (local `stdio`).
 
-| MCP tool | Purpose |
-|---|---|
-| `artifact_apply` | Validate and apply resource drafts. |
-| `artifact_delete` | Remove an artifact using required `id` and `expectedContentHash`. |
-| `connection_test` | Run and persist a connector connection test. |
-| `connection_discover_schema` | Run and persist source schema discovery. |
-| `pipeline_start` | Request a pipeline start. |
-| `pipeline_stop` | Stop a pipeline; requires an explicit Boolean `purgeState`. |
-| `pipeline_pause` | Request a pause. |
-| `pipeline_resume` | Resume a paused pipeline. |
+| Tool | Purpose & preconditions | Local CLI (stdio) (22) | Self-hosted HTTP (14) | Cloud MCP (14) |
+| --- | --- | --- | --- | --- |
+| `source_create` | Create one Source using Web form parameters; returns redacted config, `configuredSecrets`, and `contentHash`. | Yes | Yes | Yes |
+| `source_update` | Update one Source with `expectedContentHash`; omitted fields/secrets stay preserved unless named in `clearSecrets`. | Yes | Yes | Yes |
+| `source_discover_schema` | Run schema discovery against an existing saved Source and persist its schema. | Yes | Yes | Yes |
+| `source_delete` | Permanently delete an unreferenced Source matching `expectedContentHash` (refuses managed default stores). | Yes | Yes | Yes |
+| `connection_test` | Run a connector probe and persist the latest result. | Yes | Yes | Yes |
+| `connection_discover_schema` | Run schema discovery against an inline connection payload and persist the result. | Yes | Yes | — |
+| `artifact_apply` | Apply `tapstate/v1` YAML (`resolveStored: true` optional for saved Sources). | Yes | Yes | — |
+| `artifact_delete` | Permanently remove an applied resource matching `expectedContentHash` (refused while referenced or not stopped). | Yes | Yes | — |
+| `pipeline_draft_create` | Create an editable Pipeline Draft (DAG or Wizard, with optional top-level `settings`) without publishing or starting. | — | — | Yes |
+| `pipeline_draft_replace` | Update an editable Draft (including top-level `settings`) using `expectedRevision`. | — | — | Yes |
+| `pipeline_draft_publish` | Atomically publish a reviewed Draft revision as a stopped Pipeline (never starts execution). | — | — | Yes |
+| `pipeline_draft_delete` | Permanently discard a Draft matching `expectedRevision` (leaves any published Pipeline intact). | Yes | Yes | Yes |
+| `pipeline_start` | Set desired state to running after running start checks; relay any `CONFIRM` findings in `startChecks` to the operator and pass `decisions` + `expectedContentHash`. | Yes | Yes | Yes |
+| `pipeline_stop` | Stop a Pipeline; `purgeState` is **required** with no default (`false` preserves checkpoints/state; `true` clears them). | Yes | Yes | Yes |
+| `pipeline_pause` | Hold a Pipeline at its current checkpoint without clearing state or assembled documents. | Yes | Yes | Yes |
+| `pipeline_resume` | Resume a paused Pipeline from its saved position without re-reading earlier data. | Yes | Yes | Yes |
+| `pipeline_delete` | Permanently delete a stopped or completed Pipeline matching `expectedContentHash` (`expectedDraftRevision` is required whenever a companion draft exists and must be omitted when none exists). | Yes | Yes | Yes |
+| `storage_test` | Test local storage connectivity during setup. | Yes | — | — |
+| `storage_setup_commit` | Commit local storage setup settings. | Yes | — | — |
+| `storage_setup_activate` | Activate committed local storage setup. | Yes | — | — |
+| `storage_recovery_plan` | Plan local storage recovery. | Yes | — | — |
+| `storage_recovery_confirm` | Confirm planned local storage recovery. | Yes | — | — |
+| `configuration_export` | Export selected definitions as an encrypted package. | Yes | — | — |
+| `configuration_import_preflight` | Preflight an encrypted configuration package. | Yes | — | — |
+| `configuration_import_commit` | Commit a preflighted encrypted configuration package. | Yes | — | — |
 
-Connection test and discovery wait for the connector without a fixed request
-deadline. If a call is interrupted, inspect the stored test result or schema
-before retrying. Inspect the returned outcome and any error codes to confirm
-whether a connection test passed.
+## Security and rate boundaries
 
-### Storage tools
-
-A matching server and gateway expose these read tools:
-
-| MCP tool | Purpose |
-|---|---|
-| `storage_status` | Read storage status and currently allowed actions. |
-| `storage_setup_status` | Read the original setup operation. |
-| `storage_recovery_status` | Read the original recovery operation. |
-
-With `--allow-write`, the gateway also exposes `storage_test`,
-`storage_setup_commit`, `storage_setup_activate`, `storage_recovery_plan`, and
-`storage_recovery_confirm`. Their inputs follow the
-[storage API](/docs/reference/rest-api#storage-and-configuration-operations).
-
-Tool visibility is separate from authorization. Self-hosted storage operations
-require an administrator; a read or write machine token does not grant that
-role. Initial setup remains on the dedicated installation channel: in self-hosted
-mode, `storage_setup_activate` takes the original `operationId`, current
-`generation`, and `bindingVersion` and requires the installation channel and
-authorization rather than an ordinary session. Prefer
-[storage recovery](/docs/manage/storage-recovery) for reviewing recovery impact
-before confirming a rebuild.
-
-### Operations outside MCP
-
-The MCP gateway does not expose alerts, web pipeline drafts, streaming Data
-Preview, Connector Center installs/uninstalls, `aggregate` check or repair,
-retry settings, AI provider settings, `run-progress`, or runtime log-level
-changes. Use the [REST API](/docs/reference/rest-api),
-[CLI](/docs/reference/cli), or web application for those operations.
-
-### Pipeline history and explanations
-
-`pipeline_metrics_history` requires `id`, `from`, and `to`. Use
-RFC3339 timestamps with UTC offsets and a range of at most 15 days. Optional
-parameters are `resolution`, `limit`, `table`, and `cursor`:
-
-```json
-{
-  "id": "orders",
-  "from": "2026-09-29T01:00:00Z",
-  "to": "2026-09-29T02:00:00Z",
-  "resolution": "PT5M",
-  "table": ["orders", "shipments"],
-  "limit": 240
-}
-```
-
-Use `table`, not `tables`. Resolutions are `auto`, `raw`, `PT5M`, `PT30M`,
-`PT1H`, `PT3H`, and `PT6H`. The maximum limit is 1000 and at most 20 tables
-can be selected. Omitting `table` omits table lag.
-
-Repeat the same query with `nextCursor` as `cursor` to continue. A cursor
-expires after 10 minutes. Preserve resets, gaps, unavailable metrics, and
-`NO_RETAINED_SAMPLES` when explaining results; none means zero throughput.
-See [History semantics](/docs/reference/rest-api#pipeline-history).
-
-`pipeline_explain` accepts `id` and interprets existing observation
-evidence. `NO_MATCH` means no diagnostic rule matched; inspect status, lag, and
-target rows to verify delivery. A missing observation returns `TS0400001`.
-
-### Browse data
-
-The data-browser tools read through a declared source's configured connection.
-They do not accept a database URI or a database query language. The source and
-collection name are required; `data_browser_find` also accepts optional
-`filter`, `sort`, and `limit` values:
-
-<Aside type="note" title="Data access boundary">
-Data-browser tools are read-only, but they can return source records to the MCP
-host. Data-browser access does not have a separate permission and these reads
-do not create audit events. Give the host a dedicated read-scoped token,
-restrict who can control the host, and avoid sensitive sources while evaluating
-the integration.
-</Aside>
-
-```json
-{
-  "sourceId": "warehouse",
-  "collection": "orders",
-  "filter": {
-    "field": "status",
-    "op": "eq",
-    "value": "paid"
-  },
-  "sort": {
-    "field": "total",
-    "dir": "desc"
-  },
-  "limit": 25
-}
-```
-
-The filter vocabulary is `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `exists`,
-and `contains`. You can combine terms with one level of `all` or `any`. A
-literal dotted field name is written as `price\\.usd` in JSON. The API rejects
-database-native operators and arbitrary nested Boolean groups.
-
-`data_browser_find` is a one-shot preview: the default is 10 rows, the maximum
-is 200 rows, and no cursor or next-page token is available. In this preview,
-row previews are available only for sources that use the `mongodb` connector.
-Collection listing and statistics can still be available for other connectors.
-
-The gateway does not expose the CLI's live `watch` or `tail` views. Use the
-[CLI reference](/docs/reference/cli#watch-one-row-or-tail-collection-changes)
-when a person needs to follow changes in a terminal.
-
-The host's `tools/list` response is the runtime authority if a later release
-adds, removes, or renames a tool.
-
-## Troubleshooting
-
-| Symptom | Meaning | Action |
-|---|---|---|
-| `TS0330024` (exit code `3`) | The CLI cannot find or start its sidecar, or Java 21 is unavailable. | Use the complete bundle, keep `bin` and `libexec` together, and verify `java -version`. |
-| `TAPSTATE_TOKEN must be set` | The gateway did not receive a token through its environment. | Add `TAPSTATE_TOKEN` to the host environment; do not use `--token`. |
-| `MCP Server URL must use HTTPS unless host is loopback` | A remote server was configured with plain HTTP. | Use an HTTPS URL or test against a loopback server. |
-| `isError: true` with `TS0210005` | The gateway could not reach the configured server. | Check the server URL, network path, and server logs. |
-| `isError: true` with `TS0260002` | A required `${VAR}` reference was not set. | Set the variable in the MCP host environment or use `${var:NAME:default}` when a default is safe. |
-| `isError: true` with `TS0260001` | The gateway could not read the connector contract needed for the operation. | Check the connector ID and the server's connector registry. |
-| `isError: true` with `TS0260004` | The server returned a refusal without a more specific code. | Inspect the returned status and parameters, then correct the request or server state. |
-| Protocol error `-32602` | The host called an unknown tool or supplied invalid protocol parameters. | Refresh the tool list and use the exact tool name and input schema returned by the server. |
-
-The gateway writes protocol frames to stdout. Do not wrap it in a command that
-prints banners or diagnostics to stdout; non-protocol output can prevent the
-host from completing the MCP handshake.
-
-## Answer pipeline start checks
-
-Start-check tools and decision arguments require a matching gateway and server
-version.
-
-`pipeline_start` can return an error result carrying `startChecks`. Read its
-findings and ask the person you act for to choose the offered action. Do not
-interpret a requested confirmation as permission to clear a target.
-
-Call `pipeline_start_checks` to inspect a report without starting:
-
-```json
-{"id": "orders_pipeline", "intent": "start"}
-```
-
-After the person selects **Keep**, for example, pass the report's exact finding
-key and content hash to `pipeline_start`:
-
-```json
-{
-  "id": "orders_pipeline",
-  "expectedContentHash": "<contentHash-from-report>",
-  "decisions": [
-    {"finding": "<finding-key-from-report>", "action": "keep"}
-  ]
-}
-```
-
-These are illustrative argument shapes; the report supplies the actual key,
-hash, and allowed action. `clear`, when offered, removes target rows before the
-load and saves `on_full_load: clear` for future full loads. It requires an
-explicit user decision. A stale definition needs a fresh report and review; a
-block cannot be bypassed. Status and destination queries establish the outcome
-after a start; see [Start checks](/docs/guides/apply-and-run#start-checks).
-
-## Related pages
-
-- [Install the CLI](/docs/overview/install)
-- [CLI reference](/docs/reference/cli)
-- [REST API preview](/docs/reference/rest-api)
-- [Local quickstart](/docs/overview/quickstart)
+- **No credential disclosure:** `source_get`, `source_create`, and `source_update` redact secret fields and report only `configuredSecrets` key names.
+- **Explicit operator confirmation:** Tools such as `pipeline_start` (when `startChecks` raises `CONFIRM` questions), `pipeline_stop` (`purgeState`), and guarded deletes require explicit caller choices and optimistic concurrency hashes (`expectedContentHash` or `expectedRevision`) rather than silent defaults.
+- **Browser-attack isolation on `/mcp`:** The self-hosted HTTP endpoint refuses browser requests carrying `Origin` or `Cookie` headers and disables server-side `${ENV_VAR}` substitution.
+- **Audit and privilege boundaries:** `data_browser_*` reads are live inspection probes that neither persist results nor write audit log entries. Local `stdio` `storage_*` and `configuration_*` operations require an `ADMIN` token on self-hosted servers (and initial storage setup writes require the dedicated installation channel).

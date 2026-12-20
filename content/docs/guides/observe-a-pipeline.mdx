@@ -81,7 +81,10 @@ stalled tables appear first; larger lists have page controls.
 
 Tables move through four initial-load stages: `PENDING`, `READING`,
 `LANDING` (source reading finished while target delivery is outstanding),
-and `LANDED` (target writes confirmed).
+and `LANDED` (target writes confirmed). During a clearing initial-load rerun,
+current snapshot progress (`?view=current`) clears prior-run `initialLoad`
+tables until the active pass records its first observation, while the published
+snapshot view keeps the last published snapshot until replaced.
 
 ### Compare recent history
 
@@ -92,10 +95,19 @@ select **Show all** to expand them. History requests cover at most 20 outputs,
 prioritizing those with the highest current event ages.
 
 Use **View data** for the chart values and **Load more history** when offered.
-Gaps and counter resets separate observations; an empty range is not measured
-zero throughput. An idle run can have measured zero rates once adjacent
-samples establish that nothing was delivered. Samples are recorded every 60
-seconds and retained for 15 days by default.
+Short initial loads record baseline and target-confirmed output counts into
+history, and pausing then resuming a pipeline preserves cumulative delivery
+counters rather than resetting them to zero. Gaps and counter resets separate
+observations; an empty range is not measured zero throughput. An idle run can
+have measured zero rates once adjacent samples establish that nothing was
+delivered. Samples are recorded every 60 seconds and retained for 15 days by
+default.
+
+For per-node bottleneck diagnosis across pipeline edits and restarts,
+`GET /api/pipelines/{id}/metrics/node-history` retains 1-minute processing,
+queue, backpressure, and acknowledgement timings together with each run's
+logical execution graph (`nodes` and `edges`) for 15 days; see
+[Per-node timings and historical topology](/docs/reference/rest-api#per-node-timings-and-historical-topology).
 
 ### Inspect supporting details
 

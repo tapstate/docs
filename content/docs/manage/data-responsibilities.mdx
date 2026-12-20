@@ -81,11 +81,17 @@ column types, and expressions can be sensitive, use an organization-approved
 provider and never paste passwords, connection strings, or customer rows into
 prompts.
 
-Provider settings are scoped to your Cluster and support OpenAI-compatible
-**Chat Completions** and **Responses API** endpoints. **Check connection** and
-model discovery query the endpoint from the server without exposing saved API
-keys to the browser. See [Build with AI](/docs/guides/build-a-pipeline#build-with-ai)
-for setup steps.
+Provider settings are scoped to your Cluster. For BYOK configurations, requests
+go directly to the workspace's configured OpenAI-compatible **Chat Completions**
+or **Responses API** endpoint, and **Check connection** and model discovery
+query the endpoint from the server without exposing saved API keys to the
+browser. When a Cloud Cluster uses tapstate-managed AI (by default when no BYOK provider
+is saved, or when a workspace AI manager selects managed mode; saved BYOK
+providers stay active until switched), requests use tapstate's managed model
+service, which may process requests outside the Cluster's region with
+model-provider prompt logging disabled; failed requests never transfer
+automatically between managed AI and BYOK. See [Build with AI](/docs/guides/build-a-pipeline#build-with-ai) for setup
+steps.
 
 ## Plan for retention and cancellation
 

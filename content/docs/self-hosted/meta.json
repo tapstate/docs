@@ -12,6 +12,7 @@
     "observe-pipelines",
     "troubleshooting",
     "---Compatibility upgrades---",
+    "../guides/upgrade-to-v0-10",
     "../guides/upgrade-to-v0-9",
     "../guides/upgrade-to-v0-8",
     "../guides/upgrade-to-v0-7",

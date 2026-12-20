@@ -23,8 +23,10 @@ available in both tapstate Cloud and the self-hosted web workbench.
   snapshot or automatically verify that writes have stopped.
 - Use direct one-to-one source-to-destination mappings. Multiple table pairs
   and renamed destination tables are supported. Paths through `nest` (including
-  rollup fields and `orOn` embeds), `aggregate`, filters, or other transforms
-  are outside this full-validation workflow. Compare transformed documents in
+  rollup fields, `orOn` embeds, and embeds with extra `on` equality predicates,
+  which report `nest.extraJoinPredicate`), `aggregate`, filters, or other
+  transforms are outside this full-validation workflow. Compare transformed
+  documents in
   [Views > Documents](/docs/guides/build-a-pipeline#5-check-the-result), or use
   [`tapstate aggregate`](/docs/reference/cli#check-and-repair-aggregate-groups)
   to check aggregate state.
@@ -132,6 +134,8 @@ compare the named records directly in both databases. Use
 then rerun validation after resolving the cause.
 
 ## 5. Schedule later checks
+
+When configuring alerts for validation runs, built-in `validation.failed` (`MAJOR`, enabled by default) notifies on validation run execution or admission failures, while `validation.succeeded` (`EVENT`, `INDETERMINATE`) is available as an opt-in alert type in [Alerts and monitoring](/docs/manage/alerts).
 
 1. Save the comparison configuration, then select **Schedule**.
 2. Choose **Fixed interval** or **Cron expression** and an explicit
