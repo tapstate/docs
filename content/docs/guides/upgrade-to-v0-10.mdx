@@ -16,7 +16,7 @@ Older `v0.7` single-store deployments remain unsupported for direct in-place upg
 
 ## What changes on upgrade
 
-- **Durable cache capability initialization requires collection and index privileges.** When `v0.10` starts against an existing `Durable cache` MongoDB database, it prepares optional capability metadata in the background. Verify that the `Durable cache` user has `createCollection` and `createIndex` on its configured database; setup preflight also checks these privileges and distinguishes authentication errors from missing permissions (`TS0210026`).
+- **Durable cache capability initialization requires collection-write and index privileges.** When `v0.10` starts against an existing `Durable cache` MongoDB database, it prepares optional capability metadata in the background using `insert` (to authorize ordinary collection creation) and `createIndex`. Verify that the `Durable cache` user holds the required [MongoDB storage privileges](/docs/storage/mongodb-permissions#required-privileges-by-database); setup preflight checks transactional CRUD and index privileges and distinguishes authentication errors from missing permissions (`TS0210026`).
 - **Upsert Nest `array` and `rollup` embeds default `trackKeyChanges` to `true` on publish.** Already-published pipelines preserve their saved `trackKeyChanges` behavior when restarted in `v0.10`. However, publishing a draft or republishing an existing `upsert` pipeline with Nest `array` or `rollup` embeds now enables key-change tracking unless you explicitly specify `trackKeyChanges: false`. Sources participating in key-tracked embeds need CDC before-images (for PostgreSQL, `REPLICA IDENTITY FULL`).
 - **Completed snapshot pipelines no longer require Stop before delete.** Snapshot-only pipelines in `COMPLETED` state can be deleted directly.
 - **Optional one-way `CONFIG` upgrades (`version 5` and `version 6`).** Fresh `v0.10` installations initialize `CONFIG` version `5` (`GET /version` returns `"dataVersion": 5`, including first-clearing-Stop and durable Stop completion). Existing `v0.9` installations keep their existing `CONFIG` version (for example `3` or `4`) unless you opt in offline using the **`v0.10.2`** server binary (`./bin/tapstate-server migrate` or `docker compose run --rm --no-deps server migrate`):
@@ -30,7 +30,7 @@ Older `v0.7` single-store deployments remain unsupported for direct in-place upg
 
 - Install the [v0.10.2 CLI](/docs/overview/install) separately so you can validate workspace YAML files before replacing running servers.
 - Back up your **Configuration** database (including `cluster_keys`), **Durable cache**, any custom Nest state databases, and the self-hosted installation directory (`stage.json`, `configuration.uri`, and CA files) before stopping services or running `tapstate-server migrate`.
-- Verify `Durable cache` credentials grant `readWrite` (specifically `createCollection` and `createIndex`) on the `Durable cache` database.
+- Verify `Durable cache` credentials grant the required [Durable cache privileges](/docs/storage/mongodb-permissions#required-privileges-by-database) (including `insert` and `createIndex`, covered by `readWrite` or the minimum `tapstateCache` role) on the `Durable cache` database.
 - Check any `nest` pipeline whose draft or `.tap.yml` file will be republished on `v0.10`: confirm whether upstream tables capture before-images, or set `trackKeyChanges: false` where array/rollup items never change keys.
 
 ## 1. Validate workspace files with the v0.10.2 CLI

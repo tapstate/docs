@@ -6,6 +6,7 @@
     "../overview/order-state-demo",
     "---Server administration---",
     "../guides/bootstrap-and-auth",
+    "../storage/mongodb-permissions",
     "../guides/cluster",
     "../guides/register-connectors",
     "../guides/move-nest-state",

@@ -13,8 +13,9 @@ three-layer installations, `state.database` selects a database name on the bound
 Durable cache connection (`tapstate_cache` by default, separate from the `views`
 / `tapstate_views` Application data database), and copying collections or
 changing a binding is not a supported placement migration. See
-[State and storage](/docs/concepts/storage) and
-[runtime storage recovery](/docs/manage/storage-recovery).
+[State and storage](/docs/concepts/storage),
+[MongoDB storage privileges](/docs/storage/mongodb-permissions#required-privileges-by-database),
+and [runtime storage recovery](/docs/manage/storage-recovery).
 
 Use the procedure below only for a v0.7 deployment whose MongoDB and server
 configuration you manage. A Nest can keep its durable state in a selected

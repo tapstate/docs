@@ -75,7 +75,7 @@ subcommand or pipe input for non-interactive scripts.
 
 ## Troubleshoot three-layer installation and browser access
 
-- **`TS0210026` during storage setup or `storage test`:** Check whether the failure reports rejected credentials or insufficient permissions (`createCollection`, `createIndex`, or `listCollections` on the target database, including `Durable cache` capability metadata initialization). If `Durable cache` preflight flags high write latency during its 1,024-byte rolled-back check, confirm the latency prompt or inspect MongoDB cluster RTT.
+- **`TS0210026` during storage setup or `storage test`:** Check whether the failure reports rejected credentials or insufficient permissions (`listCollections`, `createIndex`, or transactional CRUD/`insert` on the target database; `insert` authorizes ordinary collection creation, including background `Durable cache` capability metadata initialization—see [MongoDB storage privileges](/docs/storage/mongodb-permissions)). If `Durable cache` preflight flags high write latency during its 1,024-byte rolled-back check, confirm the latency prompt or inspect MongoDB cluster RTT.
 - **`Connection reset by peer` after restarting `server` in Docker quickstart:** Because `browser-gateway` shares the `server` container network, run `docker compose restart --no-deps browser-gateway` after restarting `server` individually.
 - **`403 TS0210017` (or `409 TS0210018`) on `/auth/bootstrap`:** Three-layer
   installations do not bootstrap from `/auth/bootstrap`. Initialize the

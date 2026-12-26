@@ -216,7 +216,19 @@ function cleanMdxForLLM(markdown: string) {
     })
     .replace(/<\/Accordion>\n?/g, '\n')
     .replace(/<SourceModeTabs(?:\s[^>]*)?>([\s\S]*?)<\/SourceModeTabs>/g, (_match, body: string) => {
-      return body.replace(/^ {4}/gm, '');
+      return body
+        .replace(/^ {4}/gm, '')
+        .replace(/<PreparationSteps>\n?([\s\S]*?)<\/PreparationSteps>/g, (_stepsMatch, stepsBody: string) => {
+          let step = 0;
+          return stepsBody.replace(
+            /<PreparationStep\s+title="([^"]+)">\n?([\s\S]*?)<\/PreparationStep>\n?/g,
+            (_stepMatch, title: string, content: string) => {
+              step += 1;
+              const stepContent = content.replace(/^ {2}/gm, '').trim();
+              return `##### Step ${step}: ${title}\n\n${stepContent}\n\n`;
+            },
+          );
+        });
     })
     .replace(/<SourceModeTab\s+value="([^"]+)"(?:\s+label="([^"]+)")?(?:\s+description="[^"]+")?>\n?/g, (_match, value: string, label?: string) => {
       const fallback = value === 'snapshot' ? 'Full load (Snapshot) preparation' : 'Full load + CDC preparation';
@@ -231,7 +243,7 @@ function cleanMdxForLLM(markdown: string) {
         (_stepMatch, title: string, content: string) => {
           step += 1;
           const stepContent = content.replace(/^ {2}/gm, '').trim();
-          return `##### Step ${step}: ${title}\n\n${stepContent}\n\n`;
+          return `#### Step ${step}: ${title}\n\n${stepContent}\n\n`;
         },
       );
     })
