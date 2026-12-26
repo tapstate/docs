@@ -35,9 +35,11 @@ to 10 GB) provides Cluster storage alongside the supplied sample databases.
 
 If you prefer to connect your own MongoDB Atlas deployment instead, choose
 **MongoDB Atlas cluster** in step 2 with a `mongodb+srv://` (or `mongodb://`
-with `authSource=admin`) URI whose database user has `readWrite` permissions on
-two distinct databases (`tapstate_cache` and `tapstate_views`) after adding the
-Cluster IP to your Atlas IP access list.
+with `authSource=admin`) URI whose database user has `readWrite` permissions (or
+least-privilege custom roles per
+[MongoDB storage privileges](/docs/storage/mongodb-permissions)) on two distinct
+databases (`tapstate_cache` and `tapstate_views`) after adding the Cluster IP to
+your Atlas IP access list.
 
 ## 1. Create a Cluster
 
@@ -87,7 +89,9 @@ Your Cluster uses MongoDB storage to hold pipeline recovery state
 To use your own MongoDB Atlas deployment instead, select **MongoDB Atlas
 cluster**, [allowlist](https://www.mongodb.com/docs/atlas/security/ip-access-list/) the Cluster IP in Atlas, and enter a `mongodb+srv://` or
 `mongodb://` URI (with `authSource=admin`) for a database user with `readWrite`
-permissions on the two databases.
+permissions (or least-privilege custom roles per
+[MongoDB storage privileges](/docs/storage/mongodb-permissions)) on the two
+databases.
 
 
 <Aside type="note" title="If setup is interrupted">
@@ -98,7 +102,7 @@ permissions on the two databases.
 </Aside>
 
 <Aside type="note" title="Durable cache connection checks">
-  When testing **Durable cache**, preflight runs five latency pings plus a 1,024-byte rolled-back write verification (leaving empty databases intact) and prompts for explicit confirmation if write latency is elevated. Grant your `Durable cache` user `readWrite` permissions (`createCollection` and `createIndex`); permission gaps and credential errors both surface `TS0210026`.
+  When testing **Durable cache**, preflight runs five latency pings plus a 1,024-byte rolled-back write verification (leaving empty databases intact) and prompts for explicit confirmation if write latency is elevated. Grant your `Durable cache` user `readWrite` permissions or the minimum [Durable cache role](/docs/storage/mongodb-permissions#required-privileges-by-database) (including `insert` to authorize ordinary collection creation and `createIndex`); permission gaps and credential errors both surface `TS0210026`.
 </Aside>
 
 ## 3. Add sample databases

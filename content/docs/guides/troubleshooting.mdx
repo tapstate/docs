@@ -23,7 +23,7 @@ self-hosted server errors, see
 | Source or Atlas connection fails | Verify the [Cluster outbound IP](/docs/manage/clusters#prepare-network-access), firewall allowlists, endpoint, credentials, and connector privileges. Keep TLS verification enabled. |
 | Cluster prompts for storage setup | Keep **Hosted store** selected and select **Continue**, or choose **MongoDB Atlas cluster**, allowlist the Cluster IP, and enter your Atlas URI ([Connect storage](/docs/quickstart#2-connect-storage)). |
 | Cache setup says the database is occupied (even with 0 documents) | Select **Use suggested name** or enter a new empty database name (`TS0210027` / `TS0210028`); any existing collection blocks first-time setup. Avoid deleting existing collections just to reuse a name. |
-| Cache setup cannot list collections | Grant the Atlas database user permission to list collections on `tapstate_cache`. |
+| Cache setup cannot list collections | Grant the Atlas database user `listCollections` and the required layer grants on `tapstate_cache` and `tapstate_views` ([MongoDB storage privileges](/docs/storage/mongodb-permissions)). |
 | Setup or sign-in was interrupted | Reopen the same Cluster in Cloud and check **Overview** instead of resetting storage or creating another Cluster. |
 | Saving storage timed out | Reopen the Cluster and refresh **Overview**; the save may have completed on the server. |
 | Cluster opens, but the default destination check failed or expired | Check [Atlas state store status](/docs/manage/clusters#check-the-default-destination) in **Settings > State store** and fix Atlas access. |

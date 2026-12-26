@@ -57,15 +57,19 @@ Before starting:
   Configuration and Durable cache require transactions; standalone MongoDB is
   insufficient.
 - Reserve three different databases. The setup form defaults to
-  `tapstate_config`, `tapstate_cache`, and `tapstate_views`. Grant each layer's
-  database user `readWrite` access (including `createCollection` and
-  `createIndex`, which tapstate also uses on `Durable cache` for optional
-  source-capability metadata). Both `mongodb://` and `mongodb+srv://` URIs are
-  accepted. For first-time setup, Durable cache must contain no collections
-  (including empty ones), and the account must be able to list collections. If
-  setup rejects an occupied Cache database, choose a fresh empty cache database
-  or inspect the existing deployment; do not wipe another installation's active
-  storage. For wholly lost Cloud or runtime cache recovery, see
+  `tapstate_config`, `tapstate_cache`, and `tapstate_views`. Follow
+  [MongoDB storage privileges](/docs/storage/mongodb-permissions) to grant the
+  minimum per-layer roles with `mongosh` (database-level `readWrite` on each
+  assigned database is a starting point for non-production evaluation, where
+  `insert` authorizes ordinary collection creation and `createIndex` builds
+  indexes, including optional `Durable cache` source-capability metadata). Setup
+  preflight probes do not exercise every runtime operation tapstate can perform.
+  Both `mongodb://` and `mongodb+srv://` URIs are accepted. For first-time
+  setup, Durable cache must contain no collections (including empty ones), and
+  the account must be able to list collections. If setup rejects an occupied
+  Cache database, choose a fresh empty cache database or inspect the existing
+  deployment; do not wipe another installation's active storage. For wholly lost
+  Cloud or runtime cache recovery, see
   [storage recovery](/docs/manage/storage-recovery).
 - Choose persistent local storage for the installation directory. Its parent
   must exist and be writable by the service account; the installation directory
