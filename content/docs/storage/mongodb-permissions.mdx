@@ -136,18 +136,27 @@ isolates **Configuration** separately; you manage **Durable cache** and
 
 **Prerequisites**
 
-- Run an authenticated MongoDB replica set that supports multi-document
-  transactions (standalone `mongod` instances are unsupported).
+- Run an authenticated MongoDB replica set (or MongoDB Atlas cluster) that
+  supports multi-document transactions (standalone `mongod` instances are
+  unsupported).
 - Reserve three distinct database names (`tapstate_config`, `tapstate_cache`,
   and `tapstate_views` by default). On first setup, `tapstate_cache` must
   contain **no collections** (including empty ones).
-- Ensure every tapstate cluster member can reach the replica-set hosts over TLS.
-- Connect with `mongosh` over TLS as a user administrator, and run the steps
-  below in a single `mongosh` session (substituting your database names if
-  customized). Each role is database-local with `roles: []` (no inherited
-  roles). If a role already exists from a partial run or upgrade, inspect it
-  with `getRole("<role>", { showPrivileges: true })` and reconcile its
-  privileges with `updateRole(...)` instead of re-running `createRole`.
+- Ensure every tapstate cluster member can reach the MongoDB hosts over TLS
+  (or allowlist your cluster egress IPs / private endpoint in Atlas **Network
+  Access**).
+- Choose the procedure matching your MongoDB provider below: `db.createRole()`
+  and `db.createUser()` apply only to **self-managed MongoDB** and are
+  [not supported in MongoDB Atlas clusters](https://www.mongodb.com/docs/manual/reference/method/db.createRole/#compatibility).
+
+**Self-managed MongoDB (`mongosh`)**
+
+Connect with `mongosh` over TLS as a user administrator, and run the steps
+below in a single `mongosh` session (substituting your database names if
+customized). Each role is database-local with `roles: []` (no inherited roles).
+If a role already exists from a partial run or upgrade, inspect it with
+`getRole("<role>", { showPrivileges: true })` and reconcile its privileges with
+`updateRole(...)` instead of re-running `createRole`.
 
 <PreparationSteps>
 <PreparationStep title="Create the Configuration role">
@@ -266,6 +275,28 @@ mongodb://tapstate:<encoded-password>@db1:27017,db2:27017,db3:27017/?replicaSet=
 
 </PreparationStep>
 </PreparationSteps>
+
+**MongoDB Atlas (self-hosted tapstate)**
+
+When self-hosted tapstate stores all three databases in MongoDB Atlas, manage
+roles in Atlas **Database Access** (UI, Atlas CLI, or Atlas Administration API)
+instead of `mongosh`:
+
+1. Create custom roles covering all three columns in
+   [Required privileges by database](#required-privileges-by-database)
+   (**Configuration**, **Durable cache**, and **Application data**), omitting
+   `indexStats` because Atlas
+   [Custom Role Actions](https://www.mongodb.com/docs/atlas/reference/custom-role-actions/)
+   do not expose it (same `indexStats` and evaluation `readWrite` caveats as
+   under **Cloud**).
+2. Assign only those three roles to a dedicated database user, removing any
+   pre-existing `readWrite`, `readWriteAnyDatabase`, or broader roles.
+3. Allowlist every cluster member's egress IP (or private endpoint) in Atlas
+   **Network Access**, then enter the `mongodb+srv://` (or `mongodb://` with
+   `authSource=admin`) URI and all three database names in
+   [Initialize storage](/docs/guides/bootstrap-and-auth#initialize-storage)
+   (include `/<database>` in each layer's URI path if calling the storage API
+   directly).
 
 </Tab>
 </Tabs>
