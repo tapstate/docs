@@ -24,10 +24,11 @@ For personal data handling, see the
 | Your own Atlas Durable cache and Application data | When you connect your own Atlas deployment, you manage the Atlas project, database users, IP allowlists, backups, and Atlas billing. Keep Durable cache intact for pipeline recovery. |
 
 <Aside type="note">
-  The tapstate trial and managed storage allowance apply only to your tapstate
-  Cloud Cluster (and Hosted store when selected), not to your own source
-  databases or separate MongoDB Atlas account. Canceling tapstate does not
-  cancel or delete third-party databases.
+  Direct subscriptions, free trials, AWS Marketplace contracts, and managed
+  storage allowances apply only to your tapstate Cloud Cluster (and Hosted store
+  when selected). They do not cover your own source databases or MongoDB Atlas
+  account, and ending a subscription or AWS Marketplace contract does not cancel
+  or delete third-party databases.
 </Aside>
 
 ## Protect access to your data
@@ -96,10 +97,12 @@ steps.
 
 ## Plan for retention and cancellation
 
-[Canceling a subscription](/docs/manage/billing#cancel-a-subscription) stops
-renewal at the end of the current trial or paid period. At period end, tapstate
-terminates the Cluster and deletes its platform-managed Configuration database.
-Your own MongoDB Atlas databases remain untouched in your Atlas account.
+[Canceling a direct subscription](/docs/manage/billing#cancel-a-subscription)
+stops renewal at the end of the current trial or paid period; ending or
+deprovisioning an AWS Marketplace contract terminates the Cluster immediately.
+When a Cluster terminates, tapstate deletes its platform-managed Configuration
+database while leaving your own MongoDB Atlas databases untouched in your Atlas
+account.
 
 Before a subscription ends:
 

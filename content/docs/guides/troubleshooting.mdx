@@ -19,7 +19,7 @@ self-hosted server errors, see
 | Symptom | First checks |
 |---|---|
 | Expected organization or Cluster is missing | Confirm the signed-in account and selected [organization](/docs/manage/organizations), or ask the organization owner to check your access. |
-| Checkout finished, but the Cluster is not ready | Check subscription status in [Billing](/docs/manage/billing) and provisioning status in **Clusters** before retrying. |
+| Checkout or AWS Marketplace setup finished, but the Cluster is not ready | Check subscription status in [Billing](/docs/manage/billing) and provisioning status in **Clusters** before retrying. |
 | Source or Atlas connection fails | Verify the [Cluster outbound IP](/docs/manage/clusters#prepare-network-access), firewall allowlists, endpoint, credentials, and connector privileges. Keep TLS verification enabled. |
 | Cluster prompts for storage setup | Keep **Hosted store** selected and select **Continue**, or choose **MongoDB Atlas cluster**, allowlist the Cluster IP, and enter your Atlas URI ([Connect storage](/docs/quickstart#2-connect-storage)). |
 | Cache setup says the database is occupied (even with 0 documents) | Select **Use suggested name** or enter a new empty database name (`TS0210027` / `TS0210028`); any existing collection blocks first-time setup. Avoid deleting existing collections just to reuse a name. |
@@ -42,8 +42,8 @@ self-hosted server errors, see
 | Pipeline is running, but data is missing or stale | Check discovered keys, capture mode, **Logs** (filter by `ERROR`), and target writes ([Observe a pipeline](/docs/guides/observe-a-pipeline)). |
 | **Tapstate AI** asks for a root table or schema | Select the source and root table, refresh discovered schemas if needed, and continue the prompt ([Build with AI](/docs/guides/build-a-pipeline#build-with-ai)). |
 | AI provider check or generation fails (`TS0210006`–`TS0210010`) | Verify the **API base URL**, **API protocol** (**Chat Completions** vs **Responses API**), model ID, and **API key**, then save the provider (**Check connection** does not save settings). |
-| Trial dates disagree between setup and Billing | Follow [Trial dates do not match](/docs/manage/billing#trial-dates-do-not-match). |
-| Checkout timed out, duplicated, or price is missing | Check the [Billing FAQ](/docs/manage/billing#billing-faq) before starting another checkout. |
+| Direct trial dates disagree between setup and Billing | Follow [Trial dates do not match](/docs/manage/billing#trial-dates-do-not-match). |
+| Direct checkout timed out, duplicated, or price is missing | Check the [Billing FAQ](/docs/manage/billing#billing-faq) before starting another direct checkout. |
 
 When contacting support, include the organization and Cluster name, action
 taken, timestamp (with time zone), displayed status, and error message. Remove

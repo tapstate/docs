@@ -9,6 +9,7 @@ ai:
   aliases: [Quickstart, tapstate Cloud quickstart, Cloud getting started, Cloud nested pipeline, Order 360 demo, Hosted store]
 ---
 
+import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 import { Aside, QuickstartModeSwitch } from '@/components/mdx';
 
 <QuickstartModeSwitch current="cloud" />
@@ -29,22 +30,24 @@ You will complete four steps with no external database setup required:
 
 ## Before you begin
 
-No source database or external MongoDB Atlas account is needed to complete this
-quickstart. **Hosted store** (experimental, backed by an Atlas M10 instance up
-to 10 GB) provides Cluster storage alongside the supplied sample databases.
-
-If you prefer to connect your own MongoDB Atlas deployment instead, choose
-**MongoDB Atlas cluster** in step 2 with a `mongodb+srv://` (or `mongodb://`
-with `authSource=admin`) URI whose database user has `readWrite` permissions (or
-least-privilege custom roles per
-[MongoDB storage privileges](/docs/storage/mongodb-permissions)) on two distinct
-databases (`tapstate_cache` and `tapstate_views`) after adding the Cluster IP to
-your Atlas IP access list.
+- **Account:** Sign up directly in [tapstate Cloud](https://cloud.tapstate.com/)
+  (eligible organizations get a 7-day **2C8G Starter Cluster** trial), or
+  subscribe to a plan on AWS Marketplace first (no free trial).
+- **Databases:** To run only the Order 360 demo below, no external databases are
+  required—the built-in **Hosted store** (experimental, evaluation only) and
+  sample databases cover the walkthrough. For AWS Marketplace deployments or
+  your own workloads, prepare your own source databases and MongoDB Atlas
+  cluster; those provider charges are separate from your direct subscription or
+  AWS Marketplace contract.
 
 ## 1. Create a Cluster
 
-A Cluster provides the compute that runs your pipelines. If you already have
-one, open it from **Clusters** and continue to storage setup.
+A Cluster provides the compute that runs your pipelines. Choose your purchase
+channel below (if you already have a Cluster, open it from **Clusters** and
+skip to [step 2](#2-connect-storage)).
+
+<Tabs items={["Direct (Stripe)", "AWS Marketplace"]} groupId="purchase-channel" persist label="Purchase channel">
+<Tab value="Direct (Stripe)">
 
 1. Open [tapstate Cloud](https://cloud.tapstate.com/) and select **Sign up**.
    Complete registration and email verification, or use Google or GitHub when
@@ -54,11 +57,11 @@ one, open it from **Clusters** and continue to storage setup.
    opens the creation form directly, continue there.
 3. Check the organization and Cluster name, then select a region near your
    databases. The region cannot be changed after creation.
-4. For a new organization's trial, select **2C8G Starter Cluster**. Review the price and
-   renewal terms, accept the renewal authorization, and select **Continue to
-   checkout**. Complete checkout even for a cardless trial. See
-   [Pricing and billing](/docs/manage/billing#plans-and-trial) for eligibility
-   and renewal details.
+4. For a new organization's direct trial, select **2C8G Starter Cluster**. Review
+   the price and renewal terms, accept the renewal authorization, and select
+   **Continue to checkout**. Complete Stripe checkout even for a cardless trial.
+   See [Pricing and billing](/docs/manage/billing#plans-and-trial) for
+   eligibility and renewal details.
 
    [![Cloud instance plan picker showing three plans with vCPU, RAM, storage, monthly prices, and trial labels](/images/quickstart/cloud-instance-plans.png)](/images/quickstart/cloud-instance-plans.png)
 
@@ -69,7 +72,30 @@ one, open it from **Clusters** and continue to storage setup.
    [![Provisioning complete, with Open Cluster Console ready to select](/images/quickstart/cloud-cluster-ready.png)](/images/quickstart/cloud-cluster-ready.png)
 
    The Cluster setup guide covers the next three steps: storage, data sources,
-and a pipeline.
+   and a pipeline.
+
+</Tab>
+<Tab value="AWS Marketplace">
+
+1. Subscribe to a Cluster plan (**2C8G Starter Cluster**, **4C16G Pro Cluster**,
+   or **8C32G Ultra Cluster**) on AWS Marketplace, then follow the setup
+   redirect to tapstate Cloud.
+2. Register a new tapstate Cloud account or sign in to an existing one. Tapstate
+   links the active AWS Marketplace subscription to your account and opens the
+   Cluster creation form.
+3. Confirm your preselected plan, enter a Cluster name, choose a region near
+   your databases (cannot be changed later), and select **Start deployment**.
+   Stripe checkout and the 7-day Starter trial do not apply; charges appear on
+   your AWS bill.
+4. Wait for **Cluster is ready**, select **Open Cluster Console**, and continue
+   at [step 2](#2-connect-storage).
+
+Review [Pricing and billing](/docs/manage/billing#subscribe-and-manage-billing)
+for AWS Marketplace billing and cancellation details, and check
+[Preview limits](/docs/limits) before running workloads on a new Cluster.
+
+</Tab>
+</Tabs>
 
 ## 2. Connect storage
 
@@ -77,32 +103,40 @@ Your Cluster uses MongoDB storage to hold pipeline recovery state
 (`tapstate_cache`) and the assembled output documents your applications read
 (`tapstate_views`).
 
-1. In **Connect Atlas Storage**, keep **Hosted store** selected (the default
-   option: an experimental Atlas M10 instance supporting up to 10 GB of data
-   storage). Tapstate creates `tapstate_cache` and `tapstate_views`
-   automatically; select **Customize** if you want different database names.
+For the Order 360 evaluation walkthrough:
+
+1. In **Connect Atlas Storage**, keep **Hosted store** selected (experimental,
+   evaluation only, up to 10 GB). Tapstate creates `tapstate_cache` and
+   `tapstate_views` automatically; select **Customize** if you want different
+   database names.
 
    [![Connect Atlas Storage in Cluster Quickstart with Hosted store selected by default](/images/quickstart/cloud-connect-storage.png)](/images/quickstart/cloud-connect-storage.png)
 
 2. Select **Continue** and wait for initialization to finish.
 
-To use your own MongoDB Atlas deployment instead, select **MongoDB Atlas
-cluster**, [allowlist](https://www.mongodb.com/docs/atlas/security/ip-access-list/) the Cluster IP in Atlas, and enter a `mongodb+srv://` or
-`mongodb://` URI (with `authSource=admin`) for a database user with `readWrite`
-permissions (or least-privilege custom roles per
-[MongoDB storage privileges](/docs/storage/mongodb-permissions)) on the two
-databases.
+For AWS Marketplace deployments or your own workloads, connect your own MongoDB
+Atlas cluster instead: select **MongoDB Atlas cluster**,
+[allowlist](https://www.mongodb.com/docs/atlas/security/ip-access-list/) the
+Cluster IP in Atlas, and enter a `mongodb+srv://` or `mongodb://` URI (with
+`authSource=admin`) for a database user with `readWrite` permissions (or
+least-privilege custom roles per
+[MongoDB storage privileges](/docs/storage/mongodb-permissions)) on two distinct
+databases (`tapstate_cache` and `tapstate_views`). Source databases and MongoDB
+Atlas clusters you provide are managed and billed separately from your direct
+tapstate subscription or AWS Marketplace contract.
 
 
-<Aside type="note" title="If setup is interrupted">
-  If you close the tab or hit a timeout, reopen the same Cluster instead of
-  renaming databases or creating a new Cluster. A checkmark beside
-  **Connect Atlas** on **Overview** confirms setup finished; otherwise see
-  [Cloud troubleshooting](/docs/guides/troubleshooting#start-with-the-cloud-workflow).
-</Aside>
-
-<Aside type="note" title="Durable cache connection checks">
-  When testing **Durable cache**, preflight runs five latency pings plus a 1,024-byte rolled-back write verification (leaving empty databases intact) and prompts for explicit confirmation if write latency is elevated. Grant your `Durable cache` user `readWrite` permissions or the minimum [Durable cache role](/docs/storage/mongodb-permissions#required-privileges-by-database) (including `insert` to authorize ordinary collection creation and `createIndex`); permission gaps and credential errors both surface `TS0210026`.
+<Aside type="note" title="Storage checks and interruptions">
+  - **Preflight checks:** Saving **Durable cache** runs a rolled-back write and
+    latency check (prompting for confirmation if write latency is elevated);
+    missing [Durable cache permissions](/docs/storage/mongodb-permissions#required-privileges-by-database)
+    (`insert`, `createIndex`, `listCollections`) or credential errors surface
+    `TS0210026`.
+  - **Interrupted setup:** If you close the tab or hit a timeout, reopen the
+    same Cluster instead of renaming databases or creating a new Cluster. A
+    checkmark beside **Connect Atlas** on **Overview** confirms setup finished;
+    otherwise see
+    [Cloud troubleshooting](/docs/guides/troubleshooting#start-with-the-cloud-workflow).
 </Aside>
 
 ## 3. Add sample databases

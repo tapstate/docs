@@ -1,61 +1,75 @@
 ---
 title: Pricing and billing
-description: Compare Cloud plans, start a trial, purchase a Cluster, and manage renewal, cancellation, and refunds
+description: Compare Cloud plans, subscribe directly or through AWS Marketplace, and manage renewal, cancellation, and support
 ai:
   kind: guide
   id: plans-and-billing
-  aliases: [pricing, plans, subscription, billing, cancel subscription, refunds, trial]
+  aliases: [pricing, plans, subscription, billing, cancel subscription, refunds, trial, AWS Marketplace, SaaS contract]
 ---
 
 import { Accordion, Accordions } from 'fumadocs-ui/components/accordion';
+import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 
-Compare the Cloud plans below, then create a Cluster through checkout. After
-purchase, use **Plans & billing** in the organization console to manage the
-subscription. Each Cluster has a separate subscription.
+You can buy a tapstate Cloud Cluster directly in the console with Stripe or
+under an AWS Marketplace contract billed to your AWS account. Each Cluster has
+its own subscription, which you inspect under **Plans & billing** in the
+organization console.
 
 For database ownership, access controls, backups, and data handling, see
 [Data security and responsibilities](/docs/manage/data-responsibilities).
 
 ## Plans and trial
 
-Each Cluster has its own subscription. Monthly prices below are in USD and
-exclude applicable taxes:
+Each Cluster uses one of the three plans below. Direct monthly prices are in USD
+and exclude applicable taxes:
 
-| Plan | vCPU | RAM | Managed storage | Monthly price | Trial |
+| Plan | vCPU | RAM | Managed storage | Direct monthly price | Direct trial |
 |---|---:|---:|---:|---:|---|
 | 2C8G Starter Cluster | 2 | 8 GB | 10 GB | $199 | 7 days |
 | 4C16G Pro Cluster | 4 | 16 GB | 20 GB | $399 | No trial |
 | 8C32G Ultra Cluster | 8 | 32 GB | 50 GB | $799 | No trial |
 
-Managed storage covers the Cluster's own platform storage, separate from the
-MongoDB Atlas deployment you connect during setup. Account for
-[databases you manage separately](/docs/manage/data-responsibilities#identify-who-manages-each-resource)
-when estimating total costs, as the tapstate trial does not cover charges from
-third-party database providers.
+AWS Marketplace offers the same three Cluster plans under a SaaS contract.
+Check the AWS Marketplace offer for contract terms and pricing; AWS bills those
+charges to your AWS account instead of Stripe.
 
-- **7-day Starter trial:** Each organization is eligible for one 7-day
-  **2C8G Starter Cluster** trial and can start without a payment card. Automatic
-  renewal authorization is still required at checkout. If the organization
-  already has a trial or active subscription, choose **4C16G Pro Cluster** or
-  **8C32G Ultra Cluster** for additional Clusters or [contact support](#get-help).
-- **Trial checkout and conversion:** Complete Stripe checkout even when no card
-  is required (**Continue to checkout** does not impose an immediate charge for
-  a cardless Starter trial). Adding a valid payment method with auto-renew
-  enabled converts the same Cluster to a paid monthly subscription at the end of
-  the 7 days; without a payment method (or if renewal is canceled during the
-  trial), the trial ends on its scheduled date and the platform releases the
-  Cluster resources.
-- **No paid-plan trial:** **4C16G Pro Cluster** and **8C32G Ultra Cluster** require the
-  first monthly payment at checkout. Review the selected plan, currency, trial
-  terms, recurring charge, and total shown at checkout before subscribing.
+Managed storage covers only the Cluster's platform storage, not the source
+databases or MongoDB Atlas deployment you connect during setup. Direct
+subscriptions, trials, and AWS Marketplace contracts do not cover charges from
+MongoDB Atlas or other database providers; account for
+[databases you manage separately](/docs/manage/data-responsibilities#identify-who-manages-each-resource)
+when estimating total costs.
+
+- **7-day Starter trial (direct Cloud purchases only):** Each organization is
+  eligible for one 7-day **2C8G Starter Cluster** trial when subscribing
+  directly in tapstate Cloud, with no payment card required to start. Automatic
+  renewal authorization is still required at Stripe checkout. AWS Marketplace
+  purchases do not include a free trial unless a separate Marketplace free-trial
+  offer is published. If an organization already has a trial or active direct
+  subscription, choose **4C16G Pro Cluster** or **8C32G Ultra Cluster** for
+  additional Clusters or [contact support](#get-help).
+- **Direct trial checkout and conversion:** Complete Stripe checkout even when
+  no card is required (**Continue to checkout** does not impose an immediate
+  charge for a cardless Starter trial). Adding a valid payment method with
+  auto-renew enabled converts the same Cluster to a paid monthly subscription at
+  the end of the 7 days; without a payment method (or if renewal is canceled
+  during the trial), the trial ends on its scheduled date and the platform
+  releases the Cluster resources.
+- **No paid-plan trial:** Direct purchases of **4C16G Pro Cluster** and
+  **8C32G Ultra Cluster** require the first monthly payment at Stripe checkout.
+  Review the selected plan, currency, trial terms, recurring charge, and total
+  shown at checkout before subscribing.
 
 <Aside type="note">
   A Cluster's provisioning completion time does not extend or reset the billing
-  period. If signup and Billing show conflicting dates, see
+  period. If signup and Billing show conflicting dates on a direct trial, see
   [Trial dates do not match](#trial-dates-do-not-match).
 </Aside>
 
 ## Subscribe and manage billing
+
+<Tabs items={["Direct (Stripe)", "AWS Marketplace"]} groupId="purchase-channel" persist label="Purchase channel">
+<Tab value="Direct (Stripe)">
 
 1. Sign in to [tapstate Cloud](https://cloud.tapstate.com/), confirm the
    active organization in the sidebar, and select **Provision Cluster** on
@@ -73,6 +87,32 @@ third-party database providers.
 
 [![Plans and billing showing a Starter trial and the selected plan](/images/cloud/billing-plan.png)](/images/cloud/billing-plan.png)
 
+</Tab>
+<Tab value="AWS Marketplace">
+
+1. Subscribe to your chosen Cluster plan (**2C8G Starter Cluster**,
+   **4C16G Pro Cluster**, or **8C32G Ultra Cluster**) on AWS Marketplace, then
+   follow the AWS Marketplace setup prompt to open tapstate Cloud.
+2. Register a new tapstate Cloud account or sign in to an existing one. Tapstate
+   links the active AWS Marketplace subscription to your account and opens the
+   Cluster creation form.
+3. Verify the contracted plan (locked to your AWS Marketplace offer), enter a
+   Cluster name, select a region (cannot be changed later), and select
+   **Start deployment**. Stripe checkout and the 7-day Starter trial do not
+   apply; charges appear on your AWS bill.
+4. Wait for **Cluster is ready**, select **Open Cluster Console**, and finish
+   [storage setup](/docs/quickstart#2-connect-storage) and source connections.
+   Provide your own source databases and MongoDB Atlas cluster where Cloud
+   setup requires them; those provider charges are separate from the AWS
+   Marketplace contract.
+
+Review [Preview limits](/docs/limits) before running workloads on a new
+Cluster. To check your subscription status later, open **Plans & billing** in
+the organization console and select **Refresh**.
+
+</Tab>
+</Tabs>
+
 Check **Clusters** separately to confirm provisioning has finished before
 opening the workspace. In-place plan upgrades and downgrades are not yet
 available; [contact support](#get-help) before canceling or starting another
@@ -81,13 +121,17 @@ migrating pipelines or data.
 
 ## Cancel a subscription
 
-Canceling a subscription turns off renewal at the end of the current trial or
-paid period, and the Cluster stays accessible until that date. When the period
-ends, tapstate terminates the Cluster and reclaims its platform-provided
-Configuration database. Your own Atlas cache and application databases remain in
-your Atlas account, so export or back up any configuration and data you need
-beforehand (see
+Export or back up any pipeline configuration and MongoDB Atlas data you need
+before ending a subscription. Your own Atlas cache and application databases
+remain in your Atlas account, while tapstate terminates the Cluster and reclaims
+its platform-provided Configuration database (see
 [retention and cancellation](/docs/manage/data-responsibilities#plan-for-retention-and-cancellation)).
+
+<Tabs items={["Direct (Stripe)", "AWS Marketplace"]} groupId="purchase-channel" persist label="Purchase channel">
+<Tab value="Direct (Stripe)">
+
+Canceling turns off renewal at the end of the current trial or paid period, and
+the Cluster stays accessible until that date.
 
 1. Open **Plans & billing** in the intended organization.
 2. Verify the associated **Cluster** and **Current period**.
@@ -96,36 +140,64 @@ beforehand (see
 4. Refresh **Plans & billing** to confirm **Pending cancellation**, the
    scheduled end date, and that automatic renewal is off.
 
-<Aside type="note">
-  Stopping a pipeline does not cancel a subscription, and canceling a
-  subscription does not delete or back up your MongoDB Atlas databases.
-</Aside>
-
 **Refund policy:** Tapstate does not offer voluntary or prorated refunds for
 unused time, including mid-period cancellation or uncancelled renewals (refunds
-required by applicable law remain available; the free trial has no charge). See
-the [Subscription & Cancellation Policy, section 6](https://tapstate.com/legal/subscription-policy)
+required by applicable law remain available; the direct free trial has no
+charge). See the
+[Subscription & Cancellation Policy, section 6](https://tapstate.com/legal/subscription-policy)
 and [Terms of Service](https://tapstate.com/legal/eula), or
 [contact support](#get-help) with your subscription ID, amount, and charge date
 for a disputed charge. Opening a support ticket does not cancel auto-renewal.
 
+</Tab>
+<Tab value="AWS Marketplace">
+
+You cannot cancel an AWS Marketplace contract inside tapstate Cloud. Selecting
+**Cancel subscription** in **Plans & billing** opens the
+[AWS Marketplace Subscriptions console](https://us-east-1.console.aws.amazon.com/marketplace/subscriptions?region=us-east-1).
+When an AWS Marketplace contract ends or is deprovisioned, tapstate cancels the
+subscription and terminates the Cluster immediately.
+
+**Refund policy:** Cancellation and refund terms for AWS Marketplace purchases
+follow your AWS Marketplace agreement. [Contact support](#get-help) if you need
+help with a contract change or cancellation request.
+
+</Tab>
+</Tabs>
+
+<Aside type="note">
+  Stopping a pipeline does not cancel a direct subscription or AWS Marketplace
+  contract, and ending a subscription does not delete or back up your MongoDB
+  Atlas databases.
+</Aside>
+
 ## Billing FAQ
 
 <Accordions>
+<Accordion id="aws-marketplace-billing" title="Why does my AWS Marketplace subscription not show Stripe checkout or a 7-day trial?">
+
+AWS Marketplace purchases are billed through your AWS account under an AWS
+Marketplace contract, so Stripe checkout is skipped and you deploy directly
+using **Start deployment**. The 7-day **2C8G Starter Cluster** trial applies
+only to direct Cloud purchases unless a separate AWS Marketplace free-trial
+offer is published.
+
+</Accordion>
 <Accordion id="checkout-did-not-complete" title="Checkout timed out or did not complete. Should I try again?">
 
 No. Do not start another checkout right away. Return to the organization console
 and refresh **Plans & billing** first to see whether the attempt went through.
-If a card was declined, follow the instructions from Stripe or your card issuer.
-If the status stays unclear, [contact support](#get-help) with the displayed
-status and attempt timestamp.
+On direct subscriptions, if a card was declined, follow the instructions from
+Stripe or your card issuer. If the status stays unclear,
+[contact support](#get-help) with the displayed status and attempt timestamp.
 
 </Accordion>
 <Accordion id="bank-authentication" title="Why is my bank asking for 3D Secure (3DS) or extra verification?">
 
-Stripe may require bank authentication such as 3DS before authorizing renewal
-or charging a card. Complete the bank prompt, then return to **Plans & billing**
-and refresh to confirm subscription activation and Cluster provisioning.
+On direct subscriptions, Stripe may require bank authentication such as 3DS
+before authorizing renewal or charging a card. Complete the bank prompt, then
+return to **Plans & billing** and refresh to confirm subscription activation and
+Cluster provisioning.
 
 </Accordion>
 <Accordion id="duplicate-checkout" title="What if checkout was submitted more than once?">
@@ -141,33 +213,36 @@ amounts, and timestamps to [support](#get-help).
 
 Confirm that you are viewing the intended organization in **Plans & billing**
 and select **Refresh**. A missing label does not mean a zero charge; use your
-Stripe checkout confirmation email and [contact support](#get-help) to reconcile
-the subscription rather than creating a replacement.
+Stripe checkout confirmation email or AWS Marketplace agreement details and
+[contact support](#get-help) to reconcile the subscription rather than creating
+a replacement.
 
 </Accordion>
 <Accordion id="trial-dates-do-not-match" title="Why do signup and Billing show different trial dates?">
 
-The Starter free trial runs for 7 days. If signup and Billing display different
-end dates, send both dates and your subscription ID to
+The direct Starter free trial runs for 7 days. If signup and Billing display
+different end dates, send both dates and your subscription ID to
 [support](#get-help) to confirm the exact end date.
 
 </Accordion>
-<Accordion id="payment-completed-but-the-cluster-is-not-ready" title="Payment completed, but my Cluster is not ready. What should I do?">
+<Accordion id="payment-completed-but-the-cluster-is-not-ready" title="Payment or AWS Marketplace setup completed, but my Cluster is not ready. What should I do?">
 
-**Waiting for Stripe to confirm the payment…** means payment confirmation is
-still pending. Keep the tab open, or select **Retry** if an error appears,
+**Waiting for Stripe to confirm the payment…** means direct payment confirmation
+is still pending. Keep the tab open, or select **Retry** if an error appears,
 rather than starting a new checkout. If provisioning stops with **Provisioning
 interrupted**, use **Retry Provisioning** when offered. If you already closed
-the tab, check **Clusters** and **Plans & billing** for the existing
-subscription and send the Cluster name, subscription ID, timestamp, and message
-to [support](#get-help) if the error persists.
+the tab (or returned from AWS Marketplace), check **Clusters** and **Plans &
+billing** for the existing subscription and send the Cluster name, subscription
+ID, timestamp, and message to [support](#get-help) if the error persists.
 
 </Accordion>
 <Accordion id="cluster-still-opens-after-cancellation" title="I canceled my subscription, so why does my Cluster still open?">
 
-Cancellation takes effect at the end of the current trial or paid period, so the
-Cluster remains usable until that date. Refresh **Plans & billing** to verify
-**Pending cancellation** and the scheduled end date.
+For direct Stripe subscriptions, cancellation takes effect at the end of the
+current trial or paid period, so the Cluster remains usable until that date.
+Refresh **Plans & billing** to verify **Pending cancellation** and the scheduled
+end date. AWS Marketplace contracts work differently: tapstate terminates the
+Cluster as soon as the contract ends or is deprovisioned.
 
 </Accordion>
 </Accordions>
@@ -179,7 +254,8 @@ tickets** (requires a verified account email; select **Refresh tickets** before
 resubmitting if interrupted), or email
 [support@tapstate.com](mailto:support@tapstate.com).
 
-Include the organization, Cluster, and subscription IDs, the action taken, the
-timestamp with time zone, and the visible status or error. Crop or redact
-screenshots beforehand, and never send passwords, database connection URIs,
-payment card numbers, or authentication codes.
+Include the organization, Cluster, and subscription IDs (plus your AWS account
+ID or AWS Marketplace agreement reference for Marketplace purchases), the action
+taken, the timestamp with time zone, and the visible status or error. Crop or
+redact screenshots beforehand, and never send passwords, database connection
+URIs, payment card numbers, or authentication codes.
